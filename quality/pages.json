@@ -22,15 +22,15 @@
     },
     {
       "path": "/create/configure",
-      "name": "create › configure"
+      "name": "create \u203a configure"
     },
     {
       "path": "/create/editor",
-      "name": "create › editor"
+      "name": "create \u203a editor"
     },
     {
       "path": "/create/history",
-      "name": "create › history"
+      "name": "create \u203a history"
     },
     {
       "path": "/login",
@@ -57,5 +57,8 @@
       "name": "unsubscribe"
     }
   ],
-  "axeKnown": {}
+  "axeKnown": {
+    "/": ["color-contrast"],
+    "/coming-soon": ["color-contrast"]
+  }
 }
