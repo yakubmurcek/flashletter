@@ -10,8 +10,9 @@
  *
  * --write rewrites the list from today's findings (on install, or after fixes, to shrink it).
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const LIST = join(import.meta.dirname, 'osv-known.txt')
 
@@ -34,9 +35,11 @@ export const formatKnown = (known) =>
 
 /** @param {string[]} found @param {string[]} known */
 export function compare(found, known) {
-  const k = new Set(known)
-  const f = new Set(found)
-  return { added: found.filter((x) => !k.has(x)), fixed: known.filter((x) => !f.has(x)) }
+  // Matched on package + advisory, not the version: an upgrade that leaves one advisory open is not a new one.
+  const key = (/** @type {string} */ line) => line.replace(/@[^@\s]+ /, ' ')
+  const k = new Set(known.map(key))
+  const f = new Set(found.map(key))
+  return { added: found.filter((x) => !k.has(key(x))), fixed: known.filter((x) => !f.has(key(x))) }
 }
 
 function main() {
@@ -70,4 +73,10 @@ function main() {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(main())
+const isMain = () =>
+  Boolean(
+    process.argv[1] &&
+    existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href,
+  )
+if (isMain()) process.exit(main())
