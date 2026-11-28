@@ -37,7 +37,7 @@ function plan(days: number, opening: string, middle: string[], closing?: string)
 }
 
 export function getCampaignStructure(type: string, days: number): string {
-  const structures: Record<string, () => string> = {
+  const structures = {
     nurture: () =>
       plan(
         days,
@@ -90,7 +90,20 @@ export function getCampaignStructure(type: string, days: number): string {
       ),
   }
 
-  return (structures[type] ?? structures.nurture)()
+  // A fixed switch, not structures[type](): `type` comes from the request, and an
+  // inherited name like "constructor" must never reach an Object method.
+  switch (type) {
+    case 'onboarding':
+      return structures.onboarding()
+    case 'promotional':
+      return structures.promotional()
+    case 'educational':
+      return structures.educational()
+    case 're-engagement':
+      return structures['re-engagement']()
+    default:
+      return structures.nurture()
+  }
 }
 
 export function getToneGuidelines(tone: string): string {
@@ -103,7 +116,7 @@ export function getToneGuidelines(tone: string): string {
     casual: 'Relaxed, informal, conversational, relatable, down-to-earth',
   }
 
-  return tones[tone] || tones.friendly
+  return (Object.hasOwn(tones, tone) && tones[tone]) || tones.friendly
 }
 
 function formatList(items: string[] | undefined, prefix: string, emptyNote: string): string {
