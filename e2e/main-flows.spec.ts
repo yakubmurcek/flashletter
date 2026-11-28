@@ -48,6 +48,13 @@ test('a campaign link that does not exist answers 404', async ({ page }) => {
   await expect(page.getByText('Page not found')).toBeVisible()
 })
 
+test('a mistyped campaign link answers 404, not an error page', async ({ page }) => {
+  await signIn(page, ALICE.email)
+  const response = await page.goto('/campaigns/not-a-campaign')
+  expect(response?.status()).toBe(404)
+  await expect(page.getByText('Page not found')).toBeVisible()
+})
+
 test('a signed-out visitor is sent to sign in before seeing campaigns', async ({ page }) => {
   await page.goto('/campaigns')
   await expect(page).toHaveURL(/\/login/)
