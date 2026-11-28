@@ -1,10 +1,7 @@
 {
   "why": "Autonomy line the owner approved 2026-11-28 (auto-merge chosen after researching how Anthropic and other teams do it): fix and refactor PRs merge without him when every required check is green on current main and a fresh reviewer passes them, weekdays 9-17 local time, at most 3 a day, never one that touches the paths below or takes lines out of a test; one reverted merge stops it. Read by Beacon's task-agent (sync-prs). Changing this file always needs the owner's merge.",
   "repo": "yakubmurcek/flashletter",
-  "types": [
-    "fix",
-    "refactor"
-  ],
+  "types": ["fix", "refactor"],
   "per_day": 3,
   "max_lines": 400,
   "deny_paths": [
@@ -69,14 +66,9 @@
     "safe-redirect",
     "^\\.cursor/"
   ],
-  "hours": [
-    9,
-    17
-  ],
+  "hours": [9, 17],
   "base": "main",
-  "authors": [
-    "yakubmurcek"
-  ],
+  "authors": ["yakubmurcek"],
   "min_checks": 5,
   "max_files": 30
 }
