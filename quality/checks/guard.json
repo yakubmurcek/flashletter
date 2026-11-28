@@ -1,0 +1,16 @@
+{
+  "checks": [
+    {
+      "concern": "not-loosened",
+      "tool": "quality/guard.mjs",
+      "runs": "every PR",
+      "canaries": ["skipped test", "lint suppression"]
+    },
+    {
+      "concern": "ratchet",
+      "tool": "quality/guard.mjs",
+      "runs": "every PR",
+      "canaries": ["raised ratchet"]
+    }
+  ]
+}
