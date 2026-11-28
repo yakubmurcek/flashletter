@@ -37,7 +37,7 @@ function plan(days: number, opening: string, middle: string[], closing?: string)
 }
 
 export function getCampaignStructure(type: string, days: number): string {
-  const structures: Record<string, () => string> = {
+  const structures = {
     nurture: () =>
       plan(
         days,
@@ -90,10 +90,10 @@ export function getCampaignStructure(type: string, days: number): string {
       ),
   }
 
-  // Own keys only: `type` comes from the request, and an inherited name like
-  // "constructor" would otherwise call an Object method instead of a plan.
-  const build = Object.hasOwn(structures, type) ? structures[type] : structures.nurture
-  return build()
+  // A Map, not an object lookup: `type` comes from the request, and an inherited
+  // name like "constructor" must never reach an Object method instead of a plan.
+  const build = new Map<string, () => string>(Object.entries(structures)).get(type)
+  return (build ?? structures.nurture)()
 }
 
 export function getToneGuidelines(tone: string): string {
