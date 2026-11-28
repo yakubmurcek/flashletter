@@ -13,10 +13,62 @@ export const CLAUDE_MODEL = 'claude-sonnet-5-5'
 
 let client: Anthropic | null = null
 
-// How long to wait for Claude to start answering (response headers), per attempt; a
-// long stream is not cut off once it has started. Four attempts of one call stay inside
-// a route's 300 s limit, so a call Claude never answers ends in a message, not a spinner.
+// How long to wait for Claude to start answering (response headers), per attempt. Four
+// attempts of one call stay inside a route's 300 s limit, so a call Claude never answers
+// ends in a message, not a spinner.
 const DEFAULT_TIMEOUT_MS = 45_000
+
+// How long a started answer may stay silent. Claude keeps sending pings while it thinks,
+// so this much silence means the stream is dead, however long the answer itself takes.
+const DEFAULT_STALL_MS = 120_000
+
+type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+
+/**
+ * A fetch whose response body fails with a timeout error once no byte has arrived for
+ * `stallMs`. The SDK's own timeout ends at the response headers, so without this a
+ * stream that starts and then goes silent waits until the platform kills the route.
+ */
+export function fetchWithStallGuard(stallMs: number, baseFetch: Fetch = fetch): Fetch {
+  return async (input, init) => {
+    const response = await baseFetch(input, init)
+    if (!response.body) return response
+    const reader = response.body.getReader()
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const stalled = new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Anthropic.APIConnectionTimeoutError({
+                  message: `Claude sent nothing for ${stallMs} ms mid-answer`,
+                }),
+              ),
+            stallMs,
+          )
+        })
+        try {
+          const { done, value } = await Promise.race([reader.read(), stalled])
+          if (done) controller.close()
+          else controller.enqueue(value)
+        } catch (error) {
+          // Frees the connection; the read error itself is what the caller must see.
+          reader.cancel(error).catch(() => {})
+          throw error
+        } finally {
+          clearTimeout(timer)
+        }
+      },
+      cancel: (reason) => reader.cancel(reason),
+    })
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    })
+  }
+}
 
 function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -26,6 +78,7 @@ function getClient(): Anthropic {
   client ??= new Anthropic({
     maxRetries: 3,
     timeout: Number(process.env.ANTHROPIC_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS,
+    fetch: fetchWithStallGuard(Number(process.env.ANTHROPIC_STALL_MS) || DEFAULT_STALL_MS),
   })
   return client
 }
