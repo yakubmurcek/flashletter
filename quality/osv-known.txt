@@ -1,6 +1,5 @@
 # Known vulnerabilities on record (quality/osv-ratchet.mjs). Only remove lines; a new one fails the check.
-# count: 133
-@babel/core@7.29.0 GHSA-4x5r-pxfx-6jf8
+# count: 132
 @opentelemetry/core@2.2.0 GHSA-8988-4f7v-96qf
 @opentelemetry/core@2.7.0 GHSA-8988-4f7v-96qf
 @tiptap/core@3.22.4 GHSA-cp6q-959q-f8rh
