@@ -339,13 +339,12 @@ Two linters, both blocking in CI (`format · lint · typecheck`):
   Biome's own version of the rule missed un-awaited Supabase queries (tested on Biome 2.6.6).
   Ends with `.catch(...)` or is marked `void` when the called function reports its own errors.
 
-### Quality baseline (2026-11-25)
+### Quality baseline
 
-Biome found older code breaking 17 rules in 63 file entries. Those files are listed per rule in
-`biome.json` `overrides`, so the rule is off only there and on for every other and every new file.
-Fixing a file means deleting it from its list; the lists only shrink. The biggest:
-`noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
-`noArrayIndexKey` 5.
+No file is exempt from a Biome rule: `biome.json` has no `overrides`, and
+`test/lint-baseline.test.ts` fails if one comes back. The 63 file entries across 17 rules found on
+2026-11-25 were all fixed by 2026-11-28. Where a rule truly must not apply to one line, that line gets
+an inline `// biome-ignore <rule>: <reason>` instead.
 
 ## Troubleshooting
 
