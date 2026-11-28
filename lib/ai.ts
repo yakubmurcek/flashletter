@@ -1,8 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 // .mjs path on purpose: Vite/Vitest mis-resolves the bare subpath through the SDK's exports map.
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema.mjs'
-import type { z } from 'zod'
-import { zodToJsonSchema } from 'zod-to-json-schema'
+import { z } from 'zod'
 
 /**
  * Single entry point for every Claude call in the app. Routes never build
@@ -38,8 +37,13 @@ const jsonSchemaCache = new WeakMap<z.ZodTypeAny, Record<string, unknown>>()
 function toOutputSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   let cached = jsonSchemaCache.get(schema)
   if (!cached) {
-    const raw = zodToJsonSchema(schema, { $refStrategy: 'none', target: 'jsonSchema7' })
-    delete (raw as Record<string, unknown>).$schema
+    // io: 'input' describes what Claude must send, i.e. what schema.parse() accepts.
+    const raw: Record<string, unknown> = z.toJSONSchema(schema, {
+      target: 'draft-7',
+      io: 'input',
+      reused: 'inline',
+    })
+    delete raw.$schema
     // Moves constraints structured outputs can't enforce (minLength, minItems>1,
     // ...) into descriptions; the zod parse below still enforces them.
     cached = transformJSONSchema(raw)
