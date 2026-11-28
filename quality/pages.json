@@ -52,18 +52,8 @@
       "signedIn": true
     },
     {
-      "path": "/create/configure",
-      "name": "create \u203a configure",
-      "signedIn": true
-    },
-    {
       "path": "/create/editor",
       "name": "create \u203a editor",
-      "signedIn": true
-    },
-    {
-      "path": "/create/history",
-      "name": "create \u203a history",
       "signedIn": true
     }
   ],
