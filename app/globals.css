@@ -285,3 +285,6 @@
 .animate-progress-sheen {
   animation: progressSheen 1.4s ease-in-out infinite;
 }
+
+/* qk canary */
+main::after { content: ""; display: block; width: 1600px; height: 1px; }
