@@ -52,7 +52,7 @@ export const campaignSchema = z.object({
   name: z.string().nullable(),
   landing_page_url: z.string().nullable(),
   landing_page_content: z.string().nullable(),
-  landing_page_metadata: z.any(),
+  landing_page_metadata: z.any().optional(),
   tone: z.string().nullable(),
   campaign_type: z.string().nullable(),
   days: z.number().nullable(),
