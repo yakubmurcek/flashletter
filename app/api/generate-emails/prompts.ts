@@ -90,10 +90,20 @@ export function getCampaignStructure(type: string, days: number): string {
       ),
   }
 
-  // A Map, not an object lookup: `type` comes from the request, and an inherited
-  // name like "constructor" must never reach an Object method instead of a plan.
-  const build = new Map<string, () => string>(Object.entries(structures)).get(type)
-  return (build ?? structures.nurture)()
+  // A fixed switch, not structures[type](): `type` comes from the request, and an
+  // inherited name like "constructor" must never reach an Object method.
+  switch (type) {
+    case 'onboarding':
+      return structures.onboarding()
+    case 'promotional':
+      return structures.promotional()
+    case 'educational':
+      return structures.educational()
+    case 're-engagement':
+      return structures['re-engagement']()
+    default:
+      return structures.nurture()
+  }
 }
 
 export function getToneGuidelines(tone: string): string {

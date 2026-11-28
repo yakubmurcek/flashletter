@@ -458,6 +458,16 @@ describe('language rule', () => {
 })
 
 describe('lookups ignore inherited object keys', () => {
+  it.each([
+    ['onboarding', 'Warm welcome, set expectations'],
+    ['promotional', 'Introduce offer, create awareness'],
+    ['educational', 'What the reader will learn in this series'],
+    ['re-engagement', 'A friendly check-in'],
+    ['nurture', 'Welcome & Introduction'],
+  ])('getCampaignStructure(%s) returns its own plan', (type, opening) => {
+    expect(getCampaignStructure(type, 5)).toContain(`Day 1: ${opening}`)
+  })
+
   it.each(['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty'])(
     'getCampaignStructure(%s) falls back to the nurture plan',
     (type) => {
