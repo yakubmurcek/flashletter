@@ -664,7 +664,6 @@ GRANT ALL ON FUNCTION public.campaigns_keep_created_at() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.create_guest_claim() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_guest_claim() TO anon;
 GRANT ALL ON FUNCTION public.create_guest_claim() TO authenticated;
 GRANT ALL ON FUNCTION public.create_guest_claim() TO service_role;
 
@@ -673,7 +672,6 @@ GRANT ALL ON FUNCTION public.create_guest_claim() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.redeem_guest_claim(p_token uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.redeem_guest_claim(p_token uuid) TO anon;
 GRANT ALL ON FUNCTION public.redeem_guest_claim(p_token uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.redeem_guest_claim(p_token uuid) TO service_role;
 
@@ -696,7 +694,6 @@ GRANT ALL ON TABLE public.waitlist TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.waitlist_admin_list() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.waitlist_admin_list() TO anon;
 GRANT ALL ON FUNCTION public.waitlist_admin_list() TO authenticated;
 GRANT ALL ON FUNCTION public.waitlist_admin_list() TO service_role;
 
