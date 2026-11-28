@@ -63,4 +63,11 @@ describe('slider accessible name', () => {
     expect(screen.getByRole('slider', { name: 'Volume' })).toBeTruthy()
     expect(container.querySelector('[data-slot="slider"]')?.hasAttribute('aria-label')).toBe(false)
   })
+
+  it('keeps the default thumb names of an unnamed range slider', () => {
+    render(<Slider value={[10, 50]} />)
+
+    expect(screen.getByRole('slider', { name: 'Minimum' })).toBeTruthy()
+    expect(screen.getByRole('slider', { name: 'Maximum' })).toBeTruthy()
+  })
 })
