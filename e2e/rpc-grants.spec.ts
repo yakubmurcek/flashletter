@@ -28,16 +28,25 @@ for (const [fn, args] of [
   })
 }
 
-test('a signed-in user can still run waitlist_admin_list', async ({ request }) => {
+test('a signed-in user can still run waitlist_admin_list and redeem_guest_claim', async ({
+  request,
+}) => {
   const login = await request.post(`${LOCAL_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     headers: { apikey: LOCAL_ANON_KEY },
     data: { email: 'alice@example.com', password: PASSWORD },
   })
   expect(login.ok()).toBe(true)
   const { access_token } = await login.json()
-  const res = await request.post(`${RPC}/waitlist_admin_list`, {
-    headers: { apikey: LOCAL_ANON_KEY, Authorization: `Bearer ${access_token}` },
-    data: {},
+  const signedIn = { apikey: LOCAL_ANON_KEY, Authorization: `Bearer ${access_token}` }
+
+  const list = await request.post(`${RPC}/waitlist_admin_list`, { headers: signedIn, data: {} })
+  expect(list.status()).toBe(200)
+
+  // An unknown token moves nothing, but the call itself is allowed.
+  const redeem = await request.post(`${RPC}/redeem_guest_claim`, {
+    headers: signedIn,
+    data: { p_token: '00000000-0000-0000-0000-000000000000' },
   })
-  expect(res.status()).toBe(200)
+  expect(redeem.status()).toBe(200)
+  expect(await redeem.json()).toBe(0)
 })
