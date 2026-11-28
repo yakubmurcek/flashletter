@@ -8,7 +8,7 @@ import { editedLandingPageAnalysisSchema } from './analysis'
 // Email schema
 export const emailSchema = z.object({
   id: z.number().int().min(1),
-  uuid: z.string().uuid().nullable().optional(),
+  uuid: z.guid().nullable().optional(),
   day: z.number().int().min(1),
   subject: z.string(),
   preview: z.string().default(''),
@@ -47,12 +47,12 @@ export const landingPageDataSchema = z.object({
 
 // Campaign schema (from database)
 export const campaignSchema = z.object({
-  id: z.string().uuid(),
-  user_id: z.string().uuid(),
+  id: z.guid(),
+  user_id: z.guid(),
   name: z.string().nullable(),
   landing_page_url: z.string().nullable(),
   landing_page_content: z.string().nullable(),
-  landing_page_metadata: z.any(),
+  landing_page_metadata: z.any().optional(),
   tone: z.string().nullable(),
   campaign_type: z.string().nullable(),
   days: z.number().nullable(),
