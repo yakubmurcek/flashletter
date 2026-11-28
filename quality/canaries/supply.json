@@ -1,0 +1,34 @@
+{
+  "canaries": [
+    {
+      "name": "unpinned action",
+      "check": "zizmor",
+      "file": ".github/workflows/quality-supply-chain.yml",
+      "replace": [
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+        "actions/checkout@v7"
+      ],
+      "run": "quality/supply-chain.sh",
+      "expect": "unpinned-uses",
+      "remote": "^quality · supply chain$"
+    },
+    {
+      "name": "new known vulnerability",
+      "check": "osv-scanner",
+      "file": "quality/osv-known.txt",
+      "forgetKnown": true,
+      "run": "quality/supply-chain.sh",
+      "expect": "new known vulnerabilit",
+      "remote": "^quality · supply chain$"
+    },
+    {
+      "name": "committed secret",
+      "check": "gitleaks",
+      "file": "qk-canary-secret.ts",
+      "secret": true,
+      "run": "quality/supply-chain.sh",
+      "expect": "leaks found",
+      "remote": "^quality · supply chain$"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "concern": "pins",
+      "tool": "zizmor (hash-pin policy)",
+      "runs": "every push + nightly",
+      "canaries": ["unpinned action"]
+    },
+    {
+      "concern": "workflow-audit",
+      "tool": "zizmor",
+      "runs": "every push + nightly"
+    },
+    {
+      "concern": "cves",
+      "tool": "osv-scanner + ratchet",
+      "runs": "every push + nightly",
+      "canaries": ["new known vulnerability"]
+    },
+    {
+      "concern": "secrets",
+      "tool": "gitleaks (whole history)",
+      "runs": "every push + nightly",
+      "canaries": ["committed secret"]
+    },
+    {
+      "concern": "cooldown",
+      "tool": "pnpm minimumReleaseAge 7 days",
+      "runs": "every install"
+    },
+    {
+      "concern": "install-scripts",
+      "tool": "pnpm 10 (blocked unless listed)",
+      "runs": "every install"
+    }
+  ]
+}

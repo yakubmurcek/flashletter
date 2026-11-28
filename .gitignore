@@ -41,3 +41,6 @@ next-env.d.ts
 # Playwright
 /test-results/
 /playwright-report/
+
+# quality kit: the scanners quality/supply-chain.sh downloads
+.tools/
