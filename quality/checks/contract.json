@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "concern": "check-contract",
+      "tool": "pnpm run check",
+      "runs": "before every push (hook) and before done"
+    }
+  ]
+}

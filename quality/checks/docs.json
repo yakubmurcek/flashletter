@@ -1,0 +1,19 @@
+{
+  "checks": [
+    {
+      "concern": "pr-template",
+      "tool": ".github/pull_request_template.md",
+      "runs": "every PR (by hand)"
+    },
+    {
+      "concern": "design-note",
+      "tool": "docs/design-notes/TEMPLATE.md",
+      "runs": "schema, auth, money, >1 day"
+    },
+    {
+      "concern": "review-brief",
+      "tool": "quality/review-briefs/",
+      "runs": "every PR (sensor) + hiring review"
+    }
+  ]
+}

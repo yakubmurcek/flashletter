@@ -1,0 +1,10 @@
+{
+  "checks": [
+    {
+      "concern": "hollow-tests",
+      "tool": "vitest expect.hasAssertions",
+      "runs": "every push",
+      "canaries": ["hollow test"]
+    }
+  ]
+}

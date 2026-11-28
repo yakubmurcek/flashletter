@@ -52,10 +52,10 @@ describe('<UpgradePrompt /> — email upgrade path', () => {
   it('renders the email + password form alongside Google', () => {
     render(<UpgradePrompt />)
 
-    screen.getByRole('button', { name: /continue with google/i })
-    screen.getByLabelText(/^email$/i)
-    screen.getByLabelText(/^password$/i)
-    screen.getByRole('button', { name: /create account/i })
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeTruthy()
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy()
+    expect(screen.getByLabelText(/^password$/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /create account/i })).toBeTruthy()
   })
 
   it('calls updateUser with the entered credentials and redirects on success', async () => {
@@ -89,7 +89,7 @@ describe('<UpgradePrompt /> — email upgrade path', () => {
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: /create account/i }))
 
-    await waitFor(() => screen.getByText(/check your inbox/i))
+    await waitFor(() => expect(screen.getByText(/check your inbox/i)).toBeTruthy())
     // Don't navigate prematurely — the user hasn't actually completed the
     // upgrade yet, /campaigns would show no campaigns under the new identity.
     expect(routerPushMock).not.toHaveBeenCalled()
@@ -108,7 +108,7 @@ describe('<UpgradePrompt /> — email upgrade path', () => {
     fillForm('taken@example.com', 'hunter2!')
     fireEvent.click(screen.getByRole('button', { name: /create account/i }))
 
-    await waitFor(() => screen.getByText(ALREADY_HAVE_ACCOUNT))
+    await waitFor(() => expect(screen.getByText(ALREADY_HAVE_ACCOUNT)).toBeTruthy())
     expect(screen.queryByText(/already been registered/i)).toBeNull()
     expect(routerPushMock).not.toHaveBeenCalled()
   })
@@ -123,7 +123,7 @@ describe('<UpgradePrompt /> — email upgrade path', () => {
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: /create account/i }))
 
-    await waitFor(() => screen.getByText(/at least 6 characters/i))
+    await waitFor(() => expect(screen.getByText(/at least 6 characters/i)).toBeTruthy())
   })
 
   it('maps an "identity already linked" error from linkIdentity', async () => {
@@ -135,7 +135,7 @@ describe('<UpgradePrompt /> — email upgrade path', () => {
     render(<UpgradePrompt />)
     fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
 
-    await waitFor(() => screen.getByText(ALREADY_HAVE_ACCOUNT))
+    await waitFor(() => expect(screen.getByText(ALREADY_HAVE_ACCOUNT)).toBeTruthy())
   })
 
   it('does not call updateUser if Google OAuth is in flight', async () => {
@@ -188,13 +188,13 @@ describe('<UpgradePrompt /> — returning customer', () => {
     'identity_already_exists',
   ])('turns the callback error %j into a sign-in nudge', (raw) => {
     render(<UpgradePrompt initialError={raw} />)
-    screen.getByText(ALREADY_HAVE_ACCOUNT)
+    expect(screen.getByText(ALREADY_HAVE_ACCOUNT)).toBeTruthy()
   })
 
   it('does not echo an unknown error from the URL', () => {
     render(<UpgradePrompt initialError="Call 555-0100 to restore your account" />)
     expect(screen.queryByText(/555-0100/)).toBeNull()
-    screen.getByText(/didn.t go through/i)
+    expect(screen.getByText(/didn.t go through/i)).toBeTruthy()
   })
 
   it.each(['save', 'limit'] as const)(
@@ -219,6 +219,6 @@ describe('<UpgradePrompt /> — returning customer', () => {
 
   it('is honest that guest campaigns do not move on sign in', () => {
     render(<UpgradePrompt />)
-    screen.getByText(/made as a guest stay in this browser/i)
+    expect(screen.getByText(/made as a guest stay in this browser/i)).toBeTruthy()
   })
 })
