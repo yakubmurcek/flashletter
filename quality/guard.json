@@ -1,0 +1,8 @@
+{
+  "ratchets": [
+    {
+      "file": "test/lint-baseline.test.ts",
+      "pattern": "^const MAX_BASELINE_ENTRIES\\s*=\\s*(\\d+)"
+    }
+  ]
+}
