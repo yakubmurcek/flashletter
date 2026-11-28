@@ -347,6 +347,17 @@ Fixing a file means deleting it from its list; the lists only shrink. The bigges
 `noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
 `noArrayIndexKey` 5.
 
+### Supply chain (quality kit, 2026-11-28)
+
+**`quality · supply chain`** (`quality/supply-chain.sh`, every PR, every push to `main` and nightly):
+zizmor audits the workflows (every action pinned to a commit SHA, `.github/zizmor.yml`; no injectable
+expressions; no persisted checkout credentials), osv-scanner checks `pnpm-lock.yaml` for known
+vulnerabilities and gitleaks reads the whole git history for secrets. Each scanner is downloaded at a pinned
+version and checked against its sha256. The 133 vulnerabilities known on 2026-11-28 are listed in
+`quality/osv-known.txt`; a new one fails (upgrade the package), a fixed one should come off the list
+(`RECORD=1 quality/supply-chain.sh` rewrites it). `pnpm-workspace.yaml` makes every package version wait
+7 days before it installs (`minimumReleaseAge`); pnpm 10 runs no dependency install scripts unless listed.
+
 ## Troubleshooting
 
 ### "Missing environment variable"

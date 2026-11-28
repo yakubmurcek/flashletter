@@ -1,0 +1,3 @@
+# Supply chain: a package version must be a week old before it installs (most hijacked releases are pulled
+# within days). pnpm 10 already runs no dependency install scripts unless listed in onlyBuiltDependencies.
+minimumReleaseAge: 10080
