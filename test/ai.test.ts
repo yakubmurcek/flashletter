@@ -262,6 +262,23 @@ describe('fetchWithStallGuard', () => {
     expect(await response.text()).toBe('hello world')
   })
 
+  it('never cuts off a slow answer whose pauses stay under the limit', async () => {
+    // Five chunks 30 ms apart: 150 ms in total, well past the 80 ms limit for one pause.
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        for (let i = 0; i < 5; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 30))
+          controller.enqueue(encoder.encode(`${i}`))
+        }
+        controller.close()
+      },
+    })
+
+    const response = await fetchWithStallGuard(80, async () => new Response(body))('https://x.test')
+
+    expect(await response.text()).toBe('01234')
+  })
+
   it('fails an answer that starts and then goes silent, as Claude being unavailable', async () => {
     const { fetch, cancel } = upstream(['event: message_start'], false)
 

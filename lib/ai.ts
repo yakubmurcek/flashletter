@@ -15,7 +15,8 @@ let client: Anthropic | null = null
 
 // How long to wait for Claude to start answering (response headers), per attempt. Four
 // attempts of one call stay inside a route's 300 s limit, so a call Claude never answers
-// ends in a message, not a spinner.
+// ends in a message, not a spinner. (Several slow calls in one run can still add up past
+// the limit; that needs a deadline in the route.)
 const DEFAULT_TIMEOUT_MS = 45_000
 
 // How long a started answer may stay silent. Claude keeps sending pings while it thinks,
