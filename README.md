@@ -347,6 +347,13 @@ Fixing a file means deleting it from its list; the lists only shrink. The bigges
 `noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
 `noArrayIndexKey` 5.
 
+### Tests that assert, PR and design templates (quality kit, 2026-11-28)
+
+- **Every unit test asserts something** (`test/setup/require-assertions.ts`): a test that only renders or
+  calls code fails. `getBy...` throws when nothing matches but does not count; wrap it in `expect(...)`.
+- PRs use `.github/pull_request_template.md` (why, risk, rollback); schema, auth or money work starts with a
+  half-page design note (`docs/design-notes/TEMPLATE.md`); fresh-reviewer briefs are in `quality/review-briefs/`.
+
 ## Troubleshooting
 
 ### "Missing environment variable"

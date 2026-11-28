@@ -26,7 +26,7 @@ describe('<CookieConsentBanner />', () => {
   it('asks a visitor who has not chosen yet, wherever they are', async () => {
     render(<CookieConsentBanner />)
     await screen.findByRole('button', { name: /accept/i })
-    screen.getByRole('button', { name: /reject/i })
+    expect(screen.getByRole('button', { name: /reject/i })).toBeTruthy()
   })
 
   it('stays hidden once the visitor has chosen', () => {

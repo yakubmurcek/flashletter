@@ -53,8 +53,8 @@ describe('check-client-bundle.sh', () => {
     expect(scan(`const k = "${secret}";`)).toBe(1)
   })
 
-  it('fails, never passes, when it cannot read the bundle', () => {
-    if (process.getuid?.() === 0) return // root reads everything
+  // Root reads every file whatever its mode, so the unreadable bundle cannot be made there.
+  it.skipIf(process.getuid?.() === 0)('fails, never passes, when it cannot read the bundle', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bundle-'))
     dirs.push(dir)
     writeFileSync(join(dir, 'chunk.js'), 'x')
