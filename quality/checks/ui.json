@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "concern": "layout",
+      "tool": "Playwright layout invariants",
+      "runs": "every push",
+      "canaries": ["overflowing layout"]
+    },
+    {
+      "concern": "a11y",
+      "tool": "@axe-core/playwright (serious + critical)",
+      "runs": "every push"
+    }
+  ]
+}

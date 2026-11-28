@@ -1,0 +1,61 @@
+{
+  "pages": [
+    {
+      "path": "/",
+      "name": "home"
+    },
+    {
+      "path": "/account",
+      "name": "account"
+    },
+    {
+      "path": "/campaigns",
+      "name": "campaigns"
+    },
+    {
+      "path": "/coming-soon",
+      "name": "coming-soon"
+    },
+    {
+      "path": "/create",
+      "name": "create"
+    },
+    {
+      "path": "/create/configure",
+      "name": "create › configure"
+    },
+    {
+      "path": "/create/editor",
+      "name": "create › editor"
+    },
+    {
+      "path": "/create/history",
+      "name": "create › history"
+    },
+    {
+      "path": "/login",
+      "name": "login"
+    },
+    {
+      "path": "/pricing",
+      "name": "pricing"
+    },
+    {
+      "path": "/privacy",
+      "name": "privacy"
+    },
+    {
+      "path": "/signup",
+      "name": "signup"
+    },
+    {
+      "path": "/terms",
+      "name": "terms"
+    },
+    {
+      "path": "/unsubscribe",
+      "name": "unsubscribe"
+    }
+  ],
+  "axeKnown": {}
+}
