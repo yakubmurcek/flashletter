@@ -45,7 +45,7 @@ export const FAKE_CLAUDE_URL = 'http://127.0.0.1:4517'
 export async function setClaudeOutage(
   request: APIRequestContext,
   marker: string,
-  mode: '500' | 'hang' | 'up',
+  mode: '500' | 'hang' | 'stall' | 'up',
 ) {
   const res = await request.post(`${FAKE_CLAUDE_URL}/__outage`, { data: { marker, mode } })
   expect(res.ok()).toBe(true)

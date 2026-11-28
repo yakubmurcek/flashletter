@@ -55,6 +55,8 @@ export default defineConfig({
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_CLAUDE_PORT}`,
         // Short, so the "Claude never answers" test sees its message within seconds.
         ANTHROPIC_TIMEOUT_MS: '1500',
+        // Same for an answer that starts and then goes silent.
+        ANTHROPIC_STALL_MS: '1500',
         // Stripe TEST mode only (sk_test_...); unset, the upgrade test is skipped.
         STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY_TEST ?? '',
       },
