@@ -77,6 +77,40 @@ describe('generateDiff', () => {
 })
 
 describe('collapseUnchangedLines', () => {
+  it('keeps the hidden lines on the collapsed item, in order', () => {
+    const unchanged = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        type: 'unchanged' as const,
+        content: `line${from + i}`,
+        lineNumber: from + i,
+      }))
+    const lines = [
+      ...unchanged(10, 1),
+      { type: 'added' as const, content: 'new', lineNumber: 11 },
+      ...unchanged(6, 12),
+    ]
+    const result = collapseUnchangedLines(lines, 2)
+    const folds = result.filter(
+      (l): l is Extract<(typeof result)[number], { type: 'collapsed' }> => l.type === 'collapsed',
+    )
+    expect(folds).toHaveLength(2)
+    expect(folds[0].lines.map((l) => l.content)).toEqual([
+      'line3',
+      'line4',
+      'line5',
+      'line6',
+      'line7',
+      'line8',
+    ])
+    expect(folds[0].count).toBe(6)
+    expect(folds[1].lines.map((l) => l.content)).toEqual(['line14', 'line15', 'line16', 'line17'])
+    expect(folds[1].count).toBe(4)
+
+    // Expanding every fold in place gives back the original lines.
+    const expanded = result.flatMap((l) => (l.type === 'collapsed' ? l.lines : [l]))
+    expect(expanded).toEqual(lines)
+  })
+
   it('returns all lines when no collapsing needed', () => {
     const lines = [
       { type: 'added' as const, content: 'a', lineNumber: 1 },
