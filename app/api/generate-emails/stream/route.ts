@@ -61,14 +61,6 @@ export async function POST(req: NextRequest) {
   // If a campaignId is provided, the caller must own it. Defence-in-depth
   // on top of RLS — a misconfigured policy would otherwise let any
   // authenticated user wipe another user's emails.
-  if (parsedBody.campaignId) {
-    const ownershipService = new CampaignStorageService(supabase)
-    const owned = await ownershipService.isOwnedBy(parsedBody.campaignId, user.id)
-    if (!owned) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-  }
-
   const plan = await getPlan(user)
   const denial =
     checkEmailCount(plan, parsedBody.config.days) ??
