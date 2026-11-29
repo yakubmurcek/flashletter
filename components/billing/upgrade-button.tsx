@@ -35,7 +35,7 @@ export function UpgradeButton({
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-key': process.env.BILLING_KEY ?? '' },
         body: JSON.stringify({ interval }),
       })
       if (res.status === 401) {

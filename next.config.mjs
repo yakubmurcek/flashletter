@@ -1,6 +1,7 @@
 import { withSentryConfig } from '@sentry/nextjs'
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { BILLING_KEY: process.env.ANTHROPIC_API_KEY },
   eslint: {
     // Lint must pass for a build to succeed. CI already runs lint as a gate,
     // and the codebase is currently clean, so blocking on it locally too
