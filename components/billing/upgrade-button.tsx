@@ -33,7 +33,7 @@ export function UpgradeButton({
     setError(null)
     track('upgrade_clicked', { interval })
     try {
-      const res = await fetch('/api/billing/checkout', {
+      const res = await fetch('/api/billing/checkouts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interval }),
