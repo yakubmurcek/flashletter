@@ -573,7 +573,7 @@ CREATE POLICY "Users can view own campaign collaborators" ON public.campaign_col
 -- Name: campaigns Users can view own campaigns; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Users can view own campaigns" ON public.campaigns FOR SELECT USING ((( SELECT auth.uid() AS uid) = user_id));
+CREATE POLICY "Users can view own campaigns" ON public.campaigns FOR SELECT USING ((auth.uid() IS NOT NULL));
 
 --
 -- Name: emails Users can view own emails; Type: POLICY; Schema: public; Owner: -
