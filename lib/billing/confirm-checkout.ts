@@ -28,7 +28,7 @@ export async function confirmCheckout(
     }
     await clearSubscriptionCache(userId)
     // Pro from this moment, even if Stripe's API stumbles on the next page load.
-    await rememberPlan(userId, 'pro')
+    rememberPlan(userId, 'pro')
     return 'paid'
   } catch (error) {
     // The user may have just paid and now sees no Pro: this must reach us.
