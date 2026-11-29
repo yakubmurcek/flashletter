@@ -43,7 +43,7 @@ export function generateDiff(oldText: string, newText: string): DiffResult {
     const newLine = newLines[newIdx]
 
     // Both lines exist
-    if (oldIdx < oldLines.length && newIdx < newLines.length) {
+    if (oldLine !== undefined && newLine !== undefined) {
       if (oldLine === newLine) {
         // Unchanged
         diffLines.push({
@@ -101,7 +101,7 @@ export function generateDiff(oldText: string, newText: string): DiffResult {
           newIdx++
         }
       }
-    } else if (oldIdx < oldLines.length) {
+    } else if (oldLine !== undefined) {
       // Only old line exists (removed)
       diffLines.push({
         type: 'removed',
@@ -111,7 +111,7 @@ export function generateDiff(oldText: string, newText: string): DiffResult {
       })
       stats.removed++
       oldIdx++
-    } else {
+    } else if (newLine !== undefined) {
       // Only new line exists (added)
       diffLines.push({
         type: 'added',
@@ -121,6 +121,8 @@ export function generateDiff(oldText: string, newText: string): DiffResult {
       })
       stats.added++
       newIdx++
+    } else {
+      break
     }
   }
 
@@ -131,19 +133,27 @@ export function generateDiff(oldText: string, newText: string): DiffResult {
 }
 
 /**
+ * A run of unchanged lines folded away in the diff view. Keeps the hidden
+ * lines so the viewer can show them when the user expands the fold.
+ */
+export interface CollapsedLines {
+  type: 'collapsed'
+  count: number
+  lines: DiffLine[]
+}
+
+/**
  * Collapse consecutive unchanged lines for better readability
  * Keeps context lines (3 before and after changes)
  */
 export function collapseUnchangedLines(
   lines: DiffLine[],
   contextLines: number = 3,
-): (DiffLine | { type: 'collapsed'; count: number })[] {
-  const result: (DiffLine | { type: 'collapsed'; count: number })[] = []
+): (DiffLine | CollapsedLines)[] {
+  const result: (DiffLine | CollapsedLines)[] = []
   let unchangedBuffer: DiffLine[] = []
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-
+  for (const line of lines) {
     if (line.type === 'unchanged') {
       unchangedBuffer.push(line)
     } else {
@@ -153,8 +163,8 @@ export function collapseUnchangedLines(
         result.push(...unchangedBuffer.slice(0, contextLines))
 
         // Add collapsed indicator
-        const collapsedCount = unchangedBuffer.length - contextLines * 2
-        result.push({ type: 'collapsed', count: collapsedCount })
+        const hidden = unchangedBuffer.slice(contextLines, -contextLines)
+        result.push({ type: 'collapsed', count: hidden.length, lines: hidden })
 
         // Add context after
         result.push(...unchangedBuffer.slice(-contextLines))
@@ -171,10 +181,8 @@ export function collapseUnchangedLines(
   // Handle remaining unchanged lines
   if (unchangedBuffer.length > contextLines) {
     result.push(...unchangedBuffer.slice(0, contextLines))
-    const collapsedCount = unchangedBuffer.length - contextLines
-    if (collapsedCount > 0) {
-      result.push({ type: 'collapsed', count: collapsedCount })
-    }
+    const hidden = unchangedBuffer.slice(contextLines)
+    result.push({ type: 'collapsed', count: hidden.length, lines: hidden })
   } else {
     result.push(...unchangedBuffer)
   }
