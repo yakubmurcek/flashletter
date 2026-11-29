@@ -149,6 +149,7 @@ export function CampaignConfigPanel({
               <span className="text-sm font-medium tabular">{days} emails</span>
             </div>
             <Slider
+              aria-label="Length"
               min={CAMPAIGN_DURATION.MIN}
               max={Math.min(CAMPAIGN_DURATION.MAX, maxEmails)}
               step={1}
