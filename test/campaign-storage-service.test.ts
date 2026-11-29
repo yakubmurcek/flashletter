@@ -116,6 +116,20 @@ describe('CampaignStorageService', () => {
       expect(result).toBeNull()
     })
 
+    it('returns null when the id is not a UUID (Postgres 22P02)', async () => {
+      const error = { code: '22P02', message: 'invalid input syntax for type uuid: "abc"' }
+
+      mockSupabase.from.mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({ data: null, error }),
+      })
+
+      const result = await service.getCampaign('abc')
+
+      expect(result).toBeNull()
+    })
+
     it('throws error for non-PGRST116 errors', async () => {
       const error = new Error('Database error')
 
