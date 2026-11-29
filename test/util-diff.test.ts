@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { at } from './_helpers/at'
 import {
   generateDiff,
   collapseUnchangedLines,
@@ -12,7 +13,7 @@ describe('generateDiff', () => {
     expect(result.stats.unchanged).toBe(1)
     expect(result.stats.added).toBe(0)
     expect(result.stats.removed).toBe(0)
-    expect(result.lines[0].type).toBe('unchanged')
+    expect(result.lines[0]?.type).toBe('unchanged')
   })
 
   it('detects added lines', () => {
@@ -94,7 +95,7 @@ describe('collapseUnchangedLines', () => {
       (l): l is Extract<(typeof result)[number], { type: 'collapsed' }> => l.type === 'collapsed',
     )
     expect(folds).toHaveLength(2)
-    expect(folds[0].lines.map((l) => l.content)).toEqual([
+    expect(at(folds, 0).lines.map((l) => l.content)).toEqual([
       'line3',
       'line4',
       'line5',
@@ -102,9 +103,14 @@ describe('collapseUnchangedLines', () => {
       'line7',
       'line8',
     ])
-    expect(folds[0].count).toBe(6)
-    expect(folds[1].lines.map((l) => l.content)).toEqual(['line14', 'line15', 'line16', 'line17'])
-    expect(folds[1].count).toBe(4)
+    expect(at(folds, 0).count).toBe(6)
+    expect(at(folds, 1).lines.map((l) => l.content)).toEqual([
+      'line14',
+      'line15',
+      'line16',
+      'line17',
+    ])
+    expect(at(folds, 1).count).toBe(4)
 
     // Expanding every fold in place gives back the original lines.
     const expanded = result.flatMap((l) => (l.type === 'collapsed' ? l.lines : [l]))
