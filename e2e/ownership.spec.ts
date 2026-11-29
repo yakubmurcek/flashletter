@@ -17,15 +17,35 @@ const BOB = 'bob@example.com'
 const ALICE_ID = '11111111-1111-1111-1111-111111111111'
 const BOB_ID = '22222222-2222-2222-2222-222222222222'
 const BOB_CAMPAIGN_ID = 'bbbbbbbb-0000-0000-0000-000000000001'
-const BOB_SUBJECTS = ['Bob onboarding: day 1', 'Bob onboarding: day 2', 'Bob onboarding: day 3']
+const BOB_EMAILS = [1, 2, 3].map((day) => ({
+  subject: `Bob onboarding: day ${day}`,
+  preview: `Preview ${day}`,
+  content: `Body of email ${day}`,
+}))
 
-async function databaseAs(email: string): Promise<SupabaseClient> {
-  const client = createClient(LOCAL_SUPABASE_URL, LOCAL_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD })
-  expect(error, `${email} signs in to the local database`).toBeNull()
-  return client
+/** Postgres' "row-level security refused this write", as opposed to any other failure. */
+const REFUSED_BY_RLS = '42501'
+
+const sessions = new Map<string, Promise<SupabaseClient>>()
+
+/**
+ * The database as that user sees it. One sign-in per user and worker: the local
+ * auth server allows 30 sign-ins per 5 minutes, shared with every other spec.
+ */
+function databaseAs(email: string): Promise<SupabaseClient> {
+  let session = sessions.get(email)
+  if (!session) {
+    session = (async () => {
+      const client = createClient(LOCAL_SUPABASE_URL, LOCAL_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+      const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD })
+      expect(error, `${email} signs in to the local database`).toBeNull()
+      return client
+    })()
+    sessions.set(email, session)
+  }
+  return session
 }
 
 /** Bob's own view of his campaign: the proof that nothing Alice tried went through. */
@@ -40,11 +60,11 @@ async function expectBobsCampaignUntouched() {
   expect(campaign.data).toEqual({ name: 'Bob onboarding', user_id: BOB_ID })
   const emails = await bob
     .from('emails')
-    .select('subject')
+    .select('subject, preview, content')
     .eq('campaign_id', BOB_CAMPAIGN_ID)
     .order('day')
   expect(emails.error).toBeNull()
-  expect(emails.data?.map((e) => e.subject)).toEqual(BOB_SUBJECTS)
+  expect(emails.data).toEqual(BOB_EMAILS)
 }
 
 test.afterEach(expectBobsCampaignUntouched)
@@ -104,9 +124,10 @@ test("the database hides another user's campaign, emails and versions", async ()
     const added = await alice
       .from('email_versions')
       .insert({ email_id: emailId, subject: 'Alice was here', content: 'x' })
-    expect(added.error).not.toBeNull()
+    expect(added.error?.code).toBe(REFUSED_BY_RLS)
   } finally {
-    await bob.from('email_versions').delete().eq('id', version.data?.id)
+    const cleanup = await bob.from('email_versions').delete().eq('id', version.data?.id)
+    expect(cleanup.error).toBeNull()
   }
 })
 
@@ -152,7 +173,7 @@ test("the database refuses writes to another user's campaign", async () => {
   const planted = await alice
     .from('emails')
     .insert({ campaign_id: BOB_CAMPAIGN_ID, day: 30, subject: 'Alice was here', content: 'x' })
-  expect(planted.error).not.toBeNull()
+  expect(planted.error?.code).toBe(REFUSED_BY_RLS)
 
   // Nor may she file a campaign under Bob's account.
   const forged = await alice.from('campaigns').insert({
@@ -164,5 +185,5 @@ test("the database refuses writes to another user's campaign", async () => {
     days: 1,
     status: 'draft',
   })
-  expect(forged.error).not.toBeNull()
+  expect(forged.error?.code).toBe(REFUSED_BY_RLS)
 })
