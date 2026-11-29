@@ -310,6 +310,10 @@ build and the local database (`pnpm db:start` first). Claude is replaced by a lo
 (`e2e/fake-claude.mjs`), so the tests cost nothing and never depend on the real model. The upgrade
 flow runs when `STRIPE_SECRET_KEY_TEST` holds a Stripe test-mode key and stops at Stripe's checkout page.
 
+`e2e/ownership.spec.ts` is the ID-swap test: one fake user asks for the other's campaign by its id,
+through the API routes and straight at the database with their own token, reading and writing. A
+dropped ownership check in a route or a loosened row-level security policy turns it red.
+
 ## Development
 
 ### Build for production
