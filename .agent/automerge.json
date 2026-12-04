@@ -78,11 +78,12 @@
   "min_checks": 5,
   "max_files": 30,
   "deploy": {
-    "why": "Post-deploy check (task 2073): Beacon's task-agent watches each auto-merged PR's production deploy; a 3x Sentry error jump within 15 minutes rolls Vercel back and stops auto-merge. With this block, merges also need VERCEL_TOKEN and SENTRY_AUTH_TOKEN in the agents' vault.",
+    "why": "Post-deploy check (task 2073): Beacon's task-agent watches each auto-merged PR's production deploy; a 3x Sentry error jump within 15 minutes rolls Vercel back and stops auto-merge. With this block, merges also need VERCEL_TOKEN and SENTRY_AUTH_TOKEN (org:read) in the agents' vault. The app sets no Sentry environment, so @sentry/nextjs tags production events vercel-production (VERCEL_ENV), or production where the browser has no NEXT_PUBLIC_VERCEL_ENV.",
     "vercel_project": "flashletter",
     "vercel_team": "y4qubs-projects",
     "sentry_org": "maxum-b9",
     "sentry_project": "javascript-nextjs",
+    "sentry_environment": ["vercel-production", "production"],
     "window_min": 15,
     "ratio": 3,
     "min_errors": 5
