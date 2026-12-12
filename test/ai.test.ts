@@ -27,6 +27,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import {
   CLAUDE_MODEL,
   extractRateLimitInfo,
+  fetchWithStallGuard,
   generateStructured,
   isAiUnavailableError,
   isRateLimitError,
@@ -214,14 +215,18 @@ describe('generateStructured', () => {
     expect(streamMock).not.toHaveBeenCalled()
   })
 
-  it('creates a single client with SDK retries and a timeout for an unanswered call', async () => {
+  it('creates a single client with SDK retries, a timeout and a stall guard', async () => {
     await generateStructured(baseRequest)
     await generateStructured(baseRequest)
 
     // The client is cached at module level, so across this whole file it is
     // constructed exactly once (constructorMock is never reset).
     expect(constructorMock).toHaveBeenCalledTimes(1)
-    expect(constructorMock).toHaveBeenCalledWith({ maxRetries: 3, timeout: 45_000 })
+    expect(constructorMock).toHaveBeenCalledWith({
+      maxRetries: 3,
+      timeout: 45_000,
+      fetch: expect.any(Function),
+    })
   })
 
   it('propagates SDK errors such as rate limits unchanged', async () => {
@@ -229,6 +234,69 @@ describe('generateStructured', () => {
     streamMock.mockReturnValue({ finalMessage: () => Promise.reject(error) })
 
     await expect(generateStructured(baseRequest)).rejects.toBe(error)
+  })
+})
+
+describe('fetchWithStallGuard', () => {
+  const encoder = new TextEncoder()
+
+  /** A response whose body sends `chunks` and then stays open, or ends when `end` is set. */
+  function upstream(chunks: string[], end: boolean) {
+    const cancel = vi.fn()
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+        if (end) controller.close()
+      },
+      cancel,
+    })
+    const response = new Response(body, { status: 200, headers: { 'x-test': 'kept' } })
+    return { fetch: vi.fn(async () => response), cancel }
+  }
+
+  it('passes a healthy answer through with its status and headers', async () => {
+    const { fetch } = upstream(['hello ', 'world'], true)
+
+    const response = await fetchWithStallGuard(50, fetch)('https://api.test/v1/messages')
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('x-test')).toBe('kept')
+    expect(await response.text()).toBe('hello world')
+  })
+
+  it('never cuts off a slow answer whose pauses stay under the limit', async () => {
+    // Five chunks 30 ms apart: 150 ms in total, well past the 80 ms limit for one pause.
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        for (let i = 0; i < 5; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 30))
+          controller.enqueue(encoder.encode(`${i}`))
+        }
+        controller.close()
+      },
+    })
+
+    const response = await fetchWithStallGuard(80, async () => new Response(body))('https://x.test')
+
+    expect(await response.text()).toBe('01234')
+  })
+
+  it('fails an answer that starts and then goes silent, as Claude being unavailable', async () => {
+    const { fetch, cancel } = upstream(['event: message_start'], false)
+
+    const response = await fetchWithStallGuard(20, fetch)('https://api.test/v1/messages')
+    const error = await response.text().catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(Anthropic.APIConnectionTimeoutError)
+    expect(isAiUnavailableError(error)).toBe(true)
+    // The dead connection is released, not left open.
+    expect(cancel).toHaveBeenCalled()
+  })
+
+  it('returns a response without a body untouched', async () => {
+    const empty = new Response(null, { status: 204 })
+
+    expect(await fetchWithStallGuard(20, async () => empty)('https://api.test')).toBe(empty)
   })
 })
 

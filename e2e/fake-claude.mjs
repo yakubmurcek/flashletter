@@ -3,7 +3,7 @@
 // spend money, never wait on the real model and never fail because Anthropic is down.
 //
 // An outage test switches it off for its own requests only (tests run in parallel):
-// POST /__outage {"marker": "...", "mode": "500" | "hang" | "up"} makes every request
+// POST /__outage {"marker": "...", "mode": "500" | "hang" | "stall" | "up"} makes every request
 // whose body contains the marker (e.g. in the landing-page URL) fail that way.
 //
 // It answers every streamed request with JSON that fits the request's output schema
@@ -72,10 +72,11 @@ function answer(body) {
   return JSON.stringify(value)
 }
 
-function sse(res, events) {
+/** Sends the events as a stream; `end: false` leaves it open and silent, as a stalled answer. */
+function sse(res, events, end = true) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
   for (const data of events) res.write(`event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`)
-  res.end()
+  if (end) res.end()
 }
 
 /** Markers switched off by an outage test, and how each one fails. */
@@ -114,20 +115,23 @@ createServer((req, res) => {
     const body = JSON.parse(raw || '{}')
     const text = answer(body)
     const usage = { input_tokens: 1, output_tokens: 1 }
-    sse(res, [
-      {
-        type: 'message_start',
-        message: {
-          id: 'msg_fake',
-          type: 'message',
-          role: 'assistant',
-          model: body.model,
-          content: [],
-          stop_reason: null,
-          stop_sequence: null,
-          usage,
-        },
+    const start = {
+      type: 'message_start',
+      message: {
+        id: 'msg_fake',
+        type: 'message',
+        role: 'assistant',
+        model: body.model,
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage,
       },
+    }
+    // The answer starts and then goes silent: the app has to notice the silence itself.
+    if (outage === 'stall') return sse(res, [start], false)
+    sse(res, [
+      start,
       { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
       { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
       { type: 'content_block_stop', index: 0 },
