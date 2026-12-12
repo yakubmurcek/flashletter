@@ -70,7 +70,8 @@ Put the printed `API_URL` and `PUBLISHABLE_KEY` into `.env.local` as `NEXT_PUBLI
 **Changing the database:** add a migration (`pnpm exec supabase migration new <what>`, or edit the local
 database and run `pnpm exec supabase db diff -f <what>`), run `pnpm db:reset`, then `pnpm db:schema` to
 refresh `supabase/schemas/public.sql`, the whole schema in one readable file. CI rebuilds the database
-from the migrations and fails when that file disagrees. Every migration must keep the running app
+from the migrations and fails when that file disagrees, then runs `pnpm db:test` (two waitlist signups at
+the same moment must both be kept). Every migration must keep the running app
 working (add a column, ship the code that uses it, drop the old one later), because a deploy can be
 rolled back but a migration cannot.
 
@@ -347,6 +348,29 @@ Types (`pnpm tsc --noEmit`, the `typecheck` step) run `strict` plus `noUnchecked
 `noImplicitOverride` and `noFallthroughCasesInSwitch`: a list or map read may be `undefined` and
 must be handled (a fallback, a guard, or in tests `at()` from `test/_helpers/at.ts`), not silenced
 with `!`.
+
+### Unused code
+
+```bash
+pnpm knip
+```
+
+knip finds unused files, exports, types and dependencies. It runs in CI's `format · lint · typecheck`
+job and fails on any finding (2026-11-27: zero). An export kept on purpose goes into `knip.jsonc`
+with a comment saying why; today that is only the vendored shadcn kit in `components/ui/`.
+
+### Copy-paste and test coverage
+
+```bash
+pnpm dupes          # jscpd: duplicated code in app/, components/, lib/, middleware.ts
+pnpm test:coverage  # Vitest with v8 coverage, prints a summary
+```
+
+Both run in CI's `format · lint · typecheck` job. `pnpm dupes` fails when duplication goes over the
+`threshold` in `.jscpd.json`, set to the value on 2026-11-27 after the knip cleanup and one shared Redis client (2.23%, 36 clones). When duplication
+drops, lower the threshold; never raise it. The threshold is a share of all lines, so deleting
+unduplicated code can also push it over: then remove a clone or two in the same PR. Coverage is reported, not enforced (2026-11-27: 53.7% of
+lines, 80.4% of branches).
 
 ### Quality baseline
 
