@@ -317,6 +317,10 @@ and Stripe refusing the key. The Stripe one needs its
 own server run, so it runs only with `E2E_STRIPE_OUTAGE=1` and an invalid `STRIPE_SECRET_KEY_TEST`
 (the CI e2e job's "Stripe outage" step).
 
+`e2e/ownership.spec.ts` is the ID-swap test: one fake user asks for the other's campaign by its id,
+through the API routes and straight at the database with their own token, reading and writing. A
+dropped ownership check in a route or a loosened row-level security policy turns it red.
+
 ## Development
 
 ### Build for production
@@ -345,6 +349,11 @@ Two linters, both blocking in CI (`format · lint · typecheck`):
   TypeScript's types. They catch a save or load nobody waits for, so its failure is never seen.
   Biome's own version of the rule missed un-awaited Supabase queries (tested on Biome 2.6.6).
   Ends with `.catch(...)` or is marked `void` when the called function reports its own errors.
+
+Types (`pnpm tsc --noEmit`, the `typecheck` step) run `strict` plus `noUncheckedIndexedAccess`,
+`noImplicitOverride` and `noFallthroughCasesInSwitch`: a list or map read may be `undefined` and
+must be handled (a fallback, a guard, or in tests `at()` from `test/_helpers/at.ts`), not silenced
+with `!`.
 
 ### Quality baseline (2026-11-25)
 
