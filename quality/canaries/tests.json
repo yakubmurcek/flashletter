@@ -1,0 +1,13 @@
+{
+  "canaries": [
+    {
+      "name": "hollow test",
+      "check": "vitest",
+      "file": "test/qk-canary-hollow.test.ts",
+      "create": "import { it } from 'vitest'\n\nit('runs the code but checks nothing', () => {\n  JSON.parse('{}')\n})\n",
+      "run": "pnpm exec vitest run test/qk-canary-hollow.test.ts",
+      "expect": "expected any number of assertion",
+      "remote": "^format · lint · typecheck$"
+    }
+  ]
+}

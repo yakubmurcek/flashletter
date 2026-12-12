@@ -18,7 +18,8 @@
     "db:reset": "supabase db reset",
     "db:schema": "scripts/db-schema.sh",
     "db:check": "scripts/db-schema.sh --check",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\" && pnpm run lint && tsc --noEmit && pnpm run test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
