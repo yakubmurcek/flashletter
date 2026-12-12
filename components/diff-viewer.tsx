@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -62,6 +62,46 @@ export function DiffViewer({ oldVersion, newVersion, viewMode = 'unified' }: Dif
     setExpandedSections(newExpanded)
   }
 
+  const renderUnifiedLine = (line: DiffLine) => {
+    const bgColor =
+      line.type === 'added'
+        ? 'bg-green-500/10'
+        : line.type === 'removed'
+          ? 'bg-red-500/10'
+          : line.type === 'modified'
+            ? 'bg-yellow-500/10'
+            : 'bg-transparent'
+
+    const textColor =
+      line.type === 'added'
+        ? 'text-green-700 dark:text-green-400'
+        : line.type === 'removed'
+          ? 'text-red-700 dark:text-red-400'
+          : 'text-foreground'
+
+    const prefix = line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '
+
+    const lineNum =
+      line.type === 'removed'
+        ? line.oldLineNumber || ''
+        : line.newLineNumber || line.lineNumber || ''
+
+    return (
+      <div
+        key={diffLineKey(line)}
+        className={cn('flex items-start border-b border-border last:border-b-0', bgColor)}
+      >
+        <div className="w-12 flex-shrink-0 text-right pr-4 py-2 text-muted-foreground text-xs border-r border-border bg-muted/30">
+          {lineNum}
+        </div>
+        <div className={cn('flex-1 px-4 py-2 whitespace-pre-wrap break-all', textColor)}>
+          <span className="select-none mr-2 opacity-50">{prefix}</span>
+          {line.content || ' '}
+        </div>
+      </div>
+    )
+  }
+
   const hasSubjectChanges = subjectDiff.stats.added > 0 || subjectDiff.stats.removed > 0
   const hasContentChanges = contentDiff.stats.added > 0 || contentDiff.stats.removed > 0
 
@@ -77,7 +117,10 @@ export function DiffViewer({ oldVersion, newVersion, viewMode = 'unified' }: Dif
 
         <Tabs
           value={activeSection}
-          onValueChange={(v) => setActiveSection(v as DiffSection)}
+          onValueChange={(v) => {
+            setActiveSection(v as DiffSection)
+            setExpandedSections(new Set())
+          }}
         >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger
@@ -115,76 +158,35 @@ export function DiffViewer({ oldVersion, newVersion, viewMode = 'unified' }: Dif
                   if ('type' in item && item.type === 'collapsed') {
                     const isExpanded = expandedSections.has(index)
                     return (
-                      <div
+                      <Fragment
                         // biome-ignore lint/suspicious/noArrayIndexKey: a collapsed row's identity is its position; expandedSections is keyed by the same index.
                         key={index}
-                        className="bg-muted/50 border-y border-border py-2 px-4 flex items-center justify-center"
                       >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-full gap-2"
-                          aria-expanded={isExpanded}
-                          onClick={() => toggleSection(index)}
-                        >
-                          {isExpanded ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
-                          <span className="text-xs text-muted-foreground">
-                            {isExpanded ? 'Hide' : 'Show'} {item.count} unchanged line
-                            {item.count > 1 ? 's' : ''}
-                          </span>
-                        </Button>
-                      </div>
+                        <div className="bg-muted/50 border-y border-border py-2 px-4 flex items-center justify-center">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full gap-2"
+                            aria-expanded={isExpanded}
+                            onClick={() => toggleSection(index)}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" />
+                            )}
+                            <span className="text-xs text-muted-foreground">
+                              {isExpanded ? 'Hide' : 'Show'} {item.count} unchanged line
+                              {item.count > 1 ? 's' : ''}
+                            </span>
+                          </Button>
+                        </div>
+                        {isExpanded && item.lines.map((line) => renderUnifiedLine(line))}
+                      </Fragment>
                     )
                   }
 
-                  const line = item as DiffLine
-                  const bgColor =
-                    line.type === 'added'
-                      ? 'bg-green-500/10'
-                      : line.type === 'removed'
-                        ? 'bg-red-500/10'
-                        : line.type === 'modified'
-                          ? 'bg-yellow-500/10'
-                          : 'bg-transparent'
-
-                  const textColor =
-                    line.type === 'added'
-                      ? 'text-green-700 dark:text-green-400'
-                      : line.type === 'removed'
-                        ? 'text-red-700 dark:text-red-400'
-                        : 'text-foreground'
-
-                  const prefix =
-                    line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '
-
-                  const lineNum =
-                    line.type === 'removed'
-                      ? line.oldLineNumber || ''
-                      : line.newLineNumber || line.lineNumber || ''
-
-                  return (
-                    <div
-                      key={diffLineKey(line)}
-                      className={cn(
-                        'flex items-start border-b border-border last:border-b-0',
-                        bgColor,
-                      )}
-                    >
-                      <div className="w-12 flex-shrink-0 text-right pr-4 py-2 text-muted-foreground text-xs border-r border-border bg-muted/30">
-                        {lineNum}
-                      </div>
-                      <div
-                        className={cn('flex-1 px-4 py-2 whitespace-pre-wrap break-all', textColor)}
-                      >
-                        <span className="select-none mr-2 opacity-50">{prefix}</span>
-                        {line.content || ' '}
-                      </div>
-                    </div>
-                  )
+                  return renderUnifiedLine(item as DiffLine)
                 })}
               </div>
             ) : (
