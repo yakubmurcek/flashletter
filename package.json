@@ -124,6 +124,8 @@
       "brace-expansion@<1.1.16": "^1.1.16",
       "brace-expansion@>=3.0.0 <5.0.11": "^5.0.11",
       "browserslist@<4.28.7": "^4.28.7",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "dompurify@<3.5.0": "^3.5.0",
       "follow-redirects@<1.16.2": "^1.16.2",
       "js-yaml@>=4.0.0 <4.3.2": "^4.3.2",
       "linkify-it@<5.0.2": "^5.0.2",
