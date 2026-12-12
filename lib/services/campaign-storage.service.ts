@@ -111,7 +111,9 @@ export class CampaignStorageService {
       .single()
 
     if (error) {
-      if (error.code === 'PGRST116') return null // Not found
+      // Not found: no such row, or an id that is not a UUID at all (Postgres 22P02),
+      // which can never match one. Both must reach notFound(), not the error page.
+      if (error.code === 'PGRST116' || error.code === '22P02') return null
       throw error
     }
 
