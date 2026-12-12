@@ -356,6 +356,16 @@ Fixing a file means deleting it from its list; the lists only shrink. The bigges
 `noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
 `noArrayIndexKey` 5.
 
+### Checks not loosened (quality kit, 2026-11-28)
+
+**`quality · checks not loosened`** (`quality/guard.mjs`, every PR) fails a change that skips or focuses a
+test, adds a suppression (`@ts-ignore`, `biome-ignore`, `eslint-disable` ...), deletes a test file, edits a
+check's config (tsconfig, linters, test runners, `.github/`, package scripts) or raises the Biome ratchet in
+`test/lint-baseline.test.ts`, unless a commit or the PR description has a line `Quality-exception: <why>`.
+Run it locally with `node quality/guard.mjs`. `quality/canaries/` holds one planted bad change per check (the
+quality kit's `qk canaries` proves each still turns red); `quality/checks/` says which tool holds each check,
+for the kit's report.
+
 ## Troubleshooting
 
 ### "Missing environment variable"

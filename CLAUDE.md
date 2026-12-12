@@ -16,6 +16,8 @@ polish, or exhaustive coverage. Bias decisions accordingly.
   pushes, squash-only, and every required check green: `format · lint · typecheck` (tests inside),
   `database · migrations match schema`, `e2e · main flows`, `PR title` (`type(scope): summary`) and `PR size`
   (400 changed lines, lockfile and generated schema excluded; the `big-ok` label overrides).
+- **Quality guard** (`quality/guard.mjs`, README "Checks not loosened"): no skipped tests, suppressions or
+  loosened check configs without a `Quality-exception: <why>` line in a commit or the PR description.
 - **Pre-commit:** Husky + lint-staged: Biome lint and Prettier on staged files.
 - **Lint:** Biome + a type-aware ESLint for un-awaited promises (README "Lint code"). Never add a file
   to a `biome.json` override list; only remove fixed ones.
