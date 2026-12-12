@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { must } from './_helpers/must'
 import { installLocalStoragePolyfill } from './_helpers/storage-polyfill'
 import { versionStorage } from '@/lib/utils/version-storage'
 import type { Email } from '@/lib/types'
@@ -21,12 +22,12 @@ describe('versionStorage', () => {
   describe('saveVersion', () => {
     it('throws error when window is undefined', () => {
       const originalWindow = globalThis.window
-      ;(globalThis as any).window = undefined
+      ;(globalThis as { window?: unknown }).window = undefined
 
       expect(() => {
         versionStorage.saveVersion(1, mockEmail)
       }).toThrow()
-      ;(globalThis as any).window = originalWindow
+      ;(globalThis as { window?: unknown }).window = originalWindow
     })
 
     it('creates first version for an email', () => {
@@ -96,7 +97,7 @@ describe('versionStorage', () => {
       const stored = localStorage.getItem('email-versions-1')
 
       expect(stored).toBeDefined()
-      const parsed = JSON.parse(stored!)
+      const parsed = JSON.parse(must(stored))
       expect(Array.isArray(parsed)).toBe(true)
       expect(parsed[0].id).toBe(version.id)
     })
@@ -106,7 +107,7 @@ describe('versionStorage', () => {
         versionStorage.saveVersion(1, {
           subject: null,
           content: 'test',
-        } as any)
+        } as unknown as Email)
       }).toThrow()
     })
   })
@@ -139,11 +140,11 @@ describe('versionStorage', () => {
 
     it('returns empty array for missing window', () => {
       const originalWindow = globalThis.window
-      ;(globalThis as any).window = undefined
+      ;(globalThis as { window?: unknown }).window = undefined
 
       const versions = versionStorage.getVersions(1)
       expect(versions).toEqual([])
-      ;(globalThis as any).window = originalWindow
+      ;(globalThis as { window?: unknown }).window = originalWindow
     })
 
     it('handles corrupted localStorage data', () => {
@@ -202,12 +203,12 @@ describe('versionStorage', () => {
 
     it('ignores missing window', () => {
       const originalWindow = globalThis.window
-      ;(globalThis as any).window = undefined
+      ;(globalThis as { window?: unknown }).window = undefined
 
       expect(() => {
         versionStorage.deleteVersion(1, 'id')
       }).not.toThrow()
-      ;(globalThis as any).window = originalWindow
+      ;(globalThis as { window?: unknown }).window = originalWindow
     })
   })
 
@@ -245,12 +246,12 @@ describe('versionStorage', () => {
 
     it('ignores missing window', () => {
       const originalWindow = globalThis.window
-      ;(globalThis as any).window = undefined
+      ;(globalThis as { window?: unknown }).window = undefined
 
       expect(() => {
         versionStorage.clearVersions(1)
       }).not.toThrow()
-      ;(globalThis as any).window = originalWindow
+      ;(globalThis as { window?: unknown }).window = originalWindow
     })
   })
 
@@ -267,12 +268,12 @@ describe('versionStorage', () => {
 
     it('ignores missing window', () => {
       const originalWindow = globalThis.window
-      ;(globalThis as any).window = undefined
+      ;(globalThis as { window?: unknown }).window = undefined
 
       expect(() => {
         versionStorage.clearAllVersions()
       }).not.toThrow()
-      ;(globalThis as any).window = originalWindow
+      ;(globalThis as { window?: unknown }).window = originalWindow
     })
   })
 
