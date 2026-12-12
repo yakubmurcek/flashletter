@@ -23,6 +23,7 @@
     "session",
     "unsubscribe",
     "^lib/utils/rate-limit",
+    "^lib/utils/redis-client",
     "^lib/utils/get-client-ip",
     "^app/api/send-test-email/",
     "^app/api/waitlist/",
