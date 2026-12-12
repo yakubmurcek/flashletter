@@ -1,21 +1,19 @@
 import { Redis } from '@upstash/redis'
 
 /**
- * Shared Redis client for caching and other operations
- * Reuses the same Redis instance as rate limiting for efficiency
+ * The app's only Upstash Redis client: rate limits, the scrape cache and billing
+ * (plan cache, usage counters, Stripe customer and summary caches) all use it. Undefined when Redis is not configured.
  */
 
 let redis: Redis | undefined
-let redisAvailable = false
 
-// Initialize Redis client if credentials are available
-// Same env fallback as rate-limit.ts (Vercel Marketplace injects KV_REST_API_*).
+// The Upstash integration on the Vercel Marketplace injects KV_REST_API_*;
+// a manually created Upstash database uses UPSTASH_REDIS_REST_*.
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
 
 if (redisUrl && redisToken) {
   redis = new Redis({ url: redisUrl, token: redisToken })
-  redisAvailable = true
 }
 
 /**
@@ -24,14 +22,6 @@ if (redisUrl && redisToken) {
  */
 export function getRedisClient(): Redis | undefined {
   return redis
-}
-
-/**
- * Check if Redis is available
- * @returns true if Redis is configured and available
- */
-export function isRedisAvailable(): boolean {
-  return redisAvailable
 }
 
 /**

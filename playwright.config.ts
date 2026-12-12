@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { LOCAL_ANON_KEY, LOCAL_SUPABASE_URL } from './e2e/local-supabase'
 
 /**
  * End-to-end tests of the main user flows, against the local Supabase
@@ -7,11 +8,6 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const PORT = Number(process.env.E2E_PORT ?? 3417)
 const FAKE_CLAUDE_PORT = 4517
-const LOCAL_SUPABASE_URL = 'http://127.0.0.1:54321'
-// Supabase's public demo anon key, the same on every local stack.
-const LOCAL_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0' // gitleaks:allow (public local demo key)
-
 /** A fake server secret; built at run time so secret scanners do not flag this file. */
 const fakeSecret = (prefix: string) => `${prefix}e2e0canary0${'x'.repeat(24)}`
 
