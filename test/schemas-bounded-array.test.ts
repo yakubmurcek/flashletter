@@ -44,7 +44,7 @@ describe('request schemas cap client-sent arrays', () => {
     })
     expect(result.success).toBe(false)
     expect(result.error?.issues).toHaveLength(1)
-    expect(result.error?.issues[0].path).toEqual(['landingAnalysis', 'objections'])
+    expect(result.error?.issues[0]?.path).toEqual(['landingAnalysis', 'objections'])
   })
 
   it('generate-emails: a normal edited analysis still passes and blanks are dropped', () => {
