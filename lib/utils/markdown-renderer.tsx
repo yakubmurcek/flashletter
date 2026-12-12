@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-export function processInlineFormattingForPreview(
+function processInlineFormattingForPreview(
   text: string,
   keyPrefix = '',
 ): string | (string | React.ReactElement)[] {
@@ -27,7 +27,7 @@ export function processInlineFormattingForPreview(
           key={`bold-${key}`}
           className="font-semibold"
         >
-          {processInlineFormattingForPreview(match[1], `${key}-`)}
+          {processInlineFormattingForPreview(match[1] ?? '', `${key}-`)}
         </strong>,
       )
     } else {
@@ -39,7 +39,7 @@ export function processInlineFormattingForPreview(
           rel="noopener noreferrer"
           className="text-primary underline hover:text-primary/80 transition-colors"
         >
-          {processInlineFormattingForPreview(match[2], `${key}-`)}
+          {processInlineFormattingForPreview(match[2] ?? '', `${key}-`)}
         </a>,
       )
     }
@@ -54,7 +54,7 @@ export function processInlineFormattingForPreview(
   return parts.length > 0 ? parts : text
 }
 
-export function renderMarkdown(text: string) {
+function renderMarkdown(text: string) {
   if (!text) return null
 
   // Split by newline to handle content line-by-line
