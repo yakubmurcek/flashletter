@@ -116,6 +116,20 @@ describe('CampaignStorageService', () => {
       expect(result).toBeNull()
     })
 
+    it('returns null when the id is not a UUID (Postgres 22P02)', async () => {
+      const error = { code: '22P02', message: 'invalid input syntax for type uuid: "abc"' }
+
+      mockSupabase.from.mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({ data: null, error }),
+      })
+
+      const result = await service.getCampaign('abc')
+
+      expect(result).toBeNull()
+    })
+
     it('throws error for non-PGRST116 errors', async () => {
       const error = new Error('Database error')
 
@@ -193,7 +207,7 @@ describe('CampaignStorageService', () => {
       const result = await service.listCampaigns(USER_ID)
 
       expect(result).toHaveLength(2)
-      expect(result[0].id).toBe(CAMPAIGN_ID)
+      expect(result[0]?.id).toBe(CAMPAIGN_ID)
     })
 
     it('throws error on list failure', async () => {
@@ -273,8 +287,8 @@ describe('CampaignStorageService', () => {
       const result = await service.saveEmails(CAMPAIGN_ID, emails)
 
       expect(result).toHaveLength(2)
-      expect(result[0].day).toBe(1)
-      expect(result[1].day).toBe(2)
+      expect(result[0]?.day).toBe(1)
+      expect(result[1]?.day).toBe(2)
     })
   })
 

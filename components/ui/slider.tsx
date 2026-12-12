@@ -11,8 +11,18 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  // The thumb is the element with role="slider", so the accessible name belongs
+  // there; Radix renders the root as a plain span that a name would not reach.
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root>) {
+  // Only set what the caller gave: an explicit undefined would wipe the
+  // "Minimum" / "Maximum" names Radix gives the thumbs of a range slider.
+  const thumbName = {
+    ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+    ...(ariaLabelledBy ? { 'aria-labelledby': ariaLabelledBy } : {}),
+  }
   const _values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]),
     [value, defaultValue, min, max],
@@ -48,6 +58,7 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
+          {...thumbName}
           className="border-primary ring-ring/50 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] cursor-pointer hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
