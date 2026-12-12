@@ -88,7 +88,7 @@ export function getCampaignStructure(type: string, days: number): string {
         ],
         'Last call: one clear reason to come back now',
       ),
-  }
+  } satisfies Record<string, () => string>
 
   // A fixed switch, not structures[type](): `type` comes from the request, and an
   // inherited name like "constructor" must never reach an Object method.
@@ -107,16 +107,16 @@ export function getCampaignStructure(type: string, days: number): string {
 }
 
 export function getToneGuidelines(tone: string): string {
-  const tones: Record<string, string> = {
+  const tones = {
     professional: 'Formal language, clear and direct, industry expertise, authoritative',
     formal:
       'Strictly business, precise and serious: complete sentences, no slang, no exclamation points, measured claims',
     friendly: 'Conversational, warm, approachable, use "you" and "we", casual but respectful',
     enthusiastic: 'Energetic, exciting, use exclamation points (moderately), positive language',
     casual: 'Relaxed, informal, conversational, relatable, down-to-earth',
-  }
+  } satisfies Record<string, string>
 
-  return (Object.hasOwn(tones, tone) && tones[tone]) || tones.friendly
+  return Object.hasOwn(tones, tone) ? tones[tone as keyof typeof tones] : tones.friendly
 }
 
 function formatList(items: string[] | undefined, prefix: string, emptyNote: string): string {

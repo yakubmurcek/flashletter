@@ -22,6 +22,7 @@ export function DurationSlider({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <Label
+          id="days-label"
           htmlFor="days"
           className="text-base font-semibold"
         >
@@ -31,6 +32,7 @@ export function DurationSlider({
       </div>
       <Slider
         id="days"
+        aria-labelledby="days-label"
         min={CAMPAIGN_DURATION.MIN}
         max={max}
         step={1}
