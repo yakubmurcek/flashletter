@@ -19,7 +19,7 @@ export const generateEmailsRequestSchema = z.object({
   landingContent: z.string().max(50_000).optional(),
   landingAnalysis: editedLandingPageAnalysisSchema.optional(),
   config: campaignConfigSchema,
-  campaignId: z.string().uuid().optional(),
+  campaignId: z.guid().optional(),
 })
 
 // Generate emails API response
@@ -93,7 +93,7 @@ export const scrapeLandingResponseSchema = z.object({
 // auth.users.email yet); for authenticated users we ignore it and send to
 // their registered address so a typo in the dialog can't redirect the test.
 export const sendTestEmailRequestSchema = z.object({
-  campaignId: z.string().uuid(),
+  campaignId: z.guid(),
   emailDay: z.number().int().min(1).max(30),
   recipientEmail: z.string().email().max(254).optional(),
 })
