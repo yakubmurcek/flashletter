@@ -1,5 +1,11 @@
 import { z } from 'zod'
 import { editedLandingPageAnalysisSchema } from './analysis'
+import { boundedArray } from './bounded-array'
+
+// Caps for arrays a client sends. Far above real use (30 emails at most, the
+// editor sends the last 6 chat turns); they only stop an oversized body.
+const REQUEST_EMAILS_LIMIT = 100
+const REQUEST_MESSAGES_LIMIT = 100
 
 /**
  * Core domain schemas
@@ -8,7 +14,7 @@ import { editedLandingPageAnalysisSchema } from './analysis'
 // Email schema
 export const emailSchema = z.object({
   id: z.number().int().min(1),
-  uuid: z.string().uuid().nullable().optional(),
+  uuid: z.guid().nullable().optional(),
   day: z.number().int().min(1),
   subject: z.string(),
   preview: z.string().default(''),
@@ -47,12 +53,12 @@ export const landingPageDataSchema = z.object({
 
 // Campaign schema (from database)
 export const campaignSchema = z.object({
-  id: z.string().uuid(),
-  user_id: z.string().uuid(),
+  id: z.guid(),
+  user_id: z.guid(),
   name: z.string().nullable(),
   landing_page_url: z.string().nullable(),
   landing_page_content: z.string().nullable(),
-  landing_page_metadata: z.any(),
+  landing_page_metadata: z.any().optional(),
   tone: z.string().nullable(),
   campaign_type: z.string().nullable(),
   days: z.number().nullable(),
@@ -93,13 +99,13 @@ const selectedContextSchema = z.object({
 const campaignContextSchema = z.object({
   landingPageData: landingPageDataSchema,
   config: campaignConfigSchema,
-  allEmails: z.array(emailSchema),
+  allEmails: boundedArray(emailSchema, REQUEST_EMAILS_LIMIT),
   currentEmailId: z.number(),
 })
 
 // Chat request schema
 export const chatRequestSchema = z.object({
-  messages: z.array(messageSchema),
+  messages: boundedArray(messageSchema, REQUEST_MESSAGES_LIMIT),
   campaignContext: campaignContextSchema.optional(),
   emailContext: emailContextSchema.optional(),
   selectedContext: selectedContextSchema.optional().nullable(),
