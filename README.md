@@ -372,13 +372,12 @@ drops, lower the threshold; never raise it. The threshold is a share of all line
 unduplicated code can also push it over: then remove a clone or two in the same PR. Coverage is reported, not enforced (2026-11-27: 53.7% of
 lines, 80.4% of branches).
 
-### Quality baseline (2026-11-25)
+### Quality baseline
 
-Biome found older code breaking 17 rules in 63 file entries. Those files are listed per rule in
-`biome.json` `overrides`, so the rule is off only there and on for every other and every new file.
-Fixing a file means deleting it from its list; the lists only shrink. The biggest:
-`noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
-`noArrayIndexKey` 5.
+No file is exempt from a Biome rule: `biome.json` has no `overrides`, and
+`test/lint-baseline.test.ts` fails if one comes back. The 63 file entries across 17 rules found on
+2026-11-25 were all fixed by 2026-11-28. Where a rule truly must not apply to one line, that line gets
+an inline `// biome-ignore <rule>: <reason>` instead.
 
 ## Troubleshooting
 
