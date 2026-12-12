@@ -90,10 +90,20 @@ export function getCampaignStructure(type: string, days: number): string {
       ),
   } satisfies Record<string, () => string>
 
-  const build = Object.hasOwn(structures, type)
-    ? structures[type as keyof typeof structures]
-    : structures.nurture
-  return build()
+  // A fixed switch, not structures[type](): `type` comes from the request, and an
+  // inherited name like "constructor" must never reach an Object method.
+  switch (type) {
+    case 'onboarding':
+      return structures.onboarding()
+    case 'promotional':
+      return structures.promotional()
+    case 'educational':
+      return structures.educational()
+    case 're-engagement':
+      return structures['re-engagement']()
+    default:
+      return structures.nurture()
+  }
 }
 
 export function getToneGuidelines(tone: string): string {
