@@ -1,0 +1,13 @@
+{
+  "canaries": [
+    {
+      "name": "type error",
+      "check": "tsc",
+      "file": "qk-canary-type.ts",
+      "create": "export const count: number = 'three'\n",
+      "run": "pnpm exec tsc --noEmit",
+      "expect": "TS2322",
+      "remote": "^format · lint · typecheck$"
+    }
+  ]
+}

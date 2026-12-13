@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "concern": "sast",
+      "tool": "CodeQL (GitHub default setup: JS/TS + Actions)",
+      "runs": "every PR + weekly"
+    }
+  ]
+}

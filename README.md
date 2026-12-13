@@ -379,6 +379,16 @@ No file is exempt from a Biome rule: `biome.json` has no `overrides`, and
 2026-11-25 were all fixed by 2026-11-28. Where a rule truly must not apply to one line, that line gets
 an inline `// biome-ignore <rule>: <reason>` instead.
 
+### Checks not loosened (quality kit, 2026-11-28)
+
+**`quality · checks not loosened`** (`quality/guard.mjs`, every PR) fails a change that skips or focuses a
+test, adds a suppression (`@ts-ignore`, `biome-ignore`, `eslint-disable` ...), deletes a test file, edits a
+check's config (tsconfig, linters, test runners, `.github/`, package scripts) or raises the Biome ratchet in
+`test/lint-baseline.test.ts`, unless a commit or the PR description has a line `Quality-exception: <why>`.
+Run it locally with `node quality/guard.mjs`. `quality/canaries/` holds one planted bad change per check (the
+quality kit's `qk canaries` proves each still turns red); `quality/checks/` says which tool holds each check,
+for the kit's report.
+
 ## Troubleshooting
 
 ### "Missing environment variable"
