@@ -427,6 +427,6 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## How we ship
 
-Every change is a short branch and one pull request into `main` (squash merge, branch deleted). The ruleset on `main` requires the checks to pass on an up-to-date branch: the one `check`, `PR title` (`type(scope): summary`), `PR size` (400 changed lines, lockfiles and generated files left out; the `big-ok` label for an exception) and `gitleaks`. Merging to `main` deploys to production by itself; every PR gets its own preview deploy to try it on.
+Every change is a short branch and one pull request into `main` (squash merge, branch deleted). The ruleset on `main` requires the checks to pass on an up-to-date branch: `format · lint · typecheck`, `database · migrations match schema`, `e2e · main flows`, `PR title` (`type(scope): summary`), `PR size` (400 changed lines, lockfiles and generated files left out; the `big-ok` label for an exception) and `gitleaks`. Merging to `main` deploys to production by itself; every PR gets its own preview deploy to try it on.
 
-Roll back: the host's instant rollback to the previous deployment (Vercel: Instant Rollback, then promote again, or later deploys never go live; Cloudflare Workers: `wrangler rollback`), then a PR reverting the squash commit.
+Roll back: Vercel's Instant Rollback to the previous deployment, then promote again once fixed (or later deploys never go live), then a PR reverting the squash commit.
