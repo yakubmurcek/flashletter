@@ -81,6 +81,6 @@
   "hours": [9, 17],
   "base": "main",
   "authors": ["yakubmurcek"],
-  "min_checks": 5,
+  "min_checks": 6,
   "max_files": 30
 }

@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly on main: a main that turns red with nothing merged (a clock, an outside service, an
+  # expired key) shows the next morning, and Beacon's merge gate pauses until it is green again.
+  schedule:
+    - cron: "17 3 * * *"
 
 # Least-privilege token: this workflow only reads code and runs local tooling.
 permissions:
