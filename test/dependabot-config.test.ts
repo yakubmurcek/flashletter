@@ -19,4 +19,11 @@ describe('dependabot.yml', () => {
     const prefixes = config.match(/^\s*prefix:\s*(build|ci|chore)\s*$/gm)?.length ?? 0
     expect(prefixes).toBe(ecosystems)
   })
+
+  // Beacon's merge gate merges a Dependabot PR by itself only when every update in it is a patch,
+  // so patches need their own group; one minor-and-patch group would hold every patch for the owner.
+  it('keeps patch updates in a group of their own', () => {
+    expect(config).toMatch(/^\s+patch:\s*\n\s+update-types:\s*\n\s+- patch\s*$/m)
+    expect(config).not.toMatch(/minor-and-patch/)
+  })
 })

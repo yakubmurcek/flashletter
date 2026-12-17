@@ -3,7 +3,11 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, dev]
+    branches: [main]
+  # Nightly on main: a main that turns red with nothing merged (a clock, an outside service, an
+  # expired key) shows the next morning, and Beacon's merge gate pauses until it is green again.
+  schedule:
+    - cron: '17 3 * * *'
 
 # Least-privilege token: this workflow only reads code and runs local tooling.
 permissions:
@@ -11,13 +15,13 @@ permissions:
 
 # Cancel in-progress runs when a new commit lands on the same branch/PR.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }} # the nightly run and a merge to main never cancel each other
   cancel-in-progress: true
 
 jobs:
   check:
-    # Display name is what shows up as the GitHub check context. Branch
-    # protection on main and dev requires exactly this string.
+    # Display name is what shows up as the GitHub check context. The
+    # ruleset on main requires exactly this string.
     name: format · lint · typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
