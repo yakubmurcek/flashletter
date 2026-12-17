@@ -15,13 +15,13 @@ permissions:
 
 # Cancel in-progress runs when a new commit lands on the same branch/PR.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}  # the nightly run and a merge to main never cancel each other
   cancel-in-progress: true
 
 jobs:
   check:
     # Display name is what shows up as the GitHub check context. Branch
-    # protection on main and dev requires exactly this string.
+    # ruleset on main requires exactly this string.
     name: format · lint · typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15

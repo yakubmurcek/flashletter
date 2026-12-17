@@ -62,9 +62,6 @@
     "^app/api/send-test-email/",
     "^app/api/waitlist/",
     "^biome\\.jsonc?$",
-    "^tsconfig",
-    "^next\\.config",
-    "^vercel\\.json$",
     "^sentry\\.",
     "^instrumentation",
     "^scripts/",
@@ -83,9 +80,7 @@
     "redis",
     "safe-redirect",
     "^\\.cursor/",
-    "^pnpm-workspace\\.yaml$",
-    "^\\.nvmrc$",
-    "^\\.node-version$"
+    "^pnpm-workspace\\.yaml$"
   ],
   "hours": [9, 17],
   "base": "main",
