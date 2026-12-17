@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, dev]
+    branches: [main]
 
 # Least-privilege token: this workflow only reads code and runs local tooling.
 permissions:

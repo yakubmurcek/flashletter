@@ -19,12 +19,14 @@ updates:
     labels:
       - dependencies
     groups:
-      # Group minor + patch updates so unrelated bumps don't each open a PR.
-      # Major bumps still get their own PR for individual review.
-      minor-and-patch:
+      # Patch updates in one PR, minors in another, majors one by one: Beacon's merge gate merges
+      # a patch-only PR by itself (repo workflow standard); minors and majors wait for the owner.
+      patch:
+        update-types:
+          - patch
+      minor:
         update-types:
           - minor
-          - patch
     # Ignore Next.js majors here — they need a dedicated upgrade PR with
     # codemods (see vercel:next-upgrade skill); minor/patch still flow through.
     ignore:
