@@ -12,6 +12,7 @@ const outages = {
   hang: 'not answering',
   overloaded: 'overloaded mid-answer',
   drop: 'cut off mid-answer',
+  stall: 'going silent mid-answer',
 } as const
 for (const [mode, what] of Object.entries(outages) as [keyof typeof outages, string][]) {
   test(`Claude ${what}: an honest message, then the work resumes`, async ({
