@@ -19,9 +19,11 @@ vi.mock('@/lib/services/email-version-storage.service', () => ({
 }))
 
 const updateEmailDbMock = vi.fn()
+const getEmailMock = vi.fn()
 vi.mock('@/lib/services/campaign-storage.service', () => ({
   CampaignStorageService: class {
     updateEmail = (...args: unknown[]) => updateEmailDbMock(...args)
+    getEmail = (...args: unknown[]) => getEmailMock(...args)
   },
 }))
 
@@ -49,6 +51,7 @@ describe('useEmailAutosave', () => {
     vi.useFakeTimers()
     saveVersionMock.mockReset().mockResolvedValue({})
     updateEmailDbMock.mockReset().mockResolvedValue(undefined)
+    getEmailMock.mockReset().mockResolvedValue(null)
     trackMock.mockReset()
   })
 
@@ -370,7 +373,10 @@ describe('useEmailAutosave', () => {
 
   it('swallows DB errors and resets isSaving', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    updateEmailDbMock.mockRejectedValue(new Error('db err'))
+    // An email with no row: nothing to retry, so the hook settles.
+    updateEmailDbMock.mockRejectedValue(
+      Object.assign(new Error('db err'), { name: 'EmailNotSavedError' }),
+    )
     const updateEmail = vi.fn()
     const emails = [makeEmail(1)]
     const { result } = renderHook(() => useEmailAutosave(emails, 'camp', updateEmail))
@@ -480,12 +486,148 @@ describe('useEmailAutosave', () => {
       const { result } = renderHook(() => useEmailAutosave([makeEmail(1)], 'camp', vi.fn()))
 
       await editAndFlush(result, 'First')
-      expect(result.current.saveError).toMatch(/could not save/i)
+      expect(result.current.saveError).toMatch(/not saved yet/i)
 
       await editAndFlush(result, 'Second')
       expect(result.current.saveError).toBeNull()
       expect(result.current.lastSaved).not.toBeNull()
       errSpy.mockRestore()
+    })
+
+    // Bug: a write lost to a dropped connection waited for the user's next
+    // keystroke; if they stopped typing, the edit was gone on reload.
+    it('retries a write the connection dropped, by itself, until it saves', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+      const emails = [makeEmail(1)]
+      const { result } = renderHook(() => useEmailAutosave(emails, 'camp', vi.fn()))
+
+      await editAndFlush(result, 'Kept')
+      expect(result.current.saveError).toMatch(/not saved yet/i)
+      expect(result.current.isSaving).toBe(true)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_950) // 2 s after the failed write: retry, fails
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_999) // backoff doubled: not yet
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(3)
+      expect(updateEmailDbMock).toHaveBeenLastCalledWith(
+        'camp',
+        1,
+        expect.objectContaining({ subject: 'Kept' }),
+      )
+      expect(result.current.saveError).toBeNull()
+      expect(result.current.isSaving).toBe(false)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000)
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(3)
+      errSpy.mockRestore()
+    })
+
+    it('keeps retrying every 30 s while the editor is open, and stops once it closes', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
+      const { result, unmount } = renderHook(() =>
+        useEmailAutosave([makeEmail(1)], 'camp', vi.fn()),
+      )
+
+      await editAndFlush(result, 'Offline')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60 * 60_000)
+      })
+      // 2 + 4 + 8 + 16 s, then every 30 s for the rest of the hour.
+      expect(updateEmailDbMock.mock.calls.length).toBeGreaterThan(100)
+      expect(result.current.saveError).toMatch(/not saved yet/i)
+
+      // Bug: a retry left running after unmount wrote its frozen text over
+      // whatever a newer editor had saved since.
+      const beforeUnmount = updateEmailDbMock.mock.calls.length
+      unmount()
+      // Unmounting writes the pending edit once, without waiting for its timer.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(updateEmailDbMock.mock.calls.length).toBe(beforeUnmount + 1)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10 * 60_000)
+      })
+      expect(updateEmailDbMock.mock.calls.length).toBe(beforeUnmount + 1)
+      errSpy.mockRestore()
+    })
+
+    // Bug: a laptop that came back online wrote its old text over an edit made
+    // on another device meanwhile, and that edit was gone.
+    it('a retry keeps text saved from another device as a version before writing', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValueOnce(new Error('Failed to fetch'))
+      getEmailMock.mockResolvedValue({ ...makeEmail(1), subject: 'From my phone' })
+      const { result } = renderHook(() => useEmailAutosave([makeEmail(1)], 'camp', vi.fn()))
+
+      await editAndFlush(result, 'From my laptop')
+      expect(getEmailMock).not.toHaveBeenCalled()
+      saveVersionMock.mockClear()
+      // The version cannot be kept yet: nothing is written over the phone's text.
+      saveVersionMock.mockRejectedValueOnce(new Error('Failed to fetch'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000)
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_000)
+      })
+
+      expect(saveVersionMock).toHaveBeenLastCalledWith('uuid-1', 1, {
+        subject: 'From my phone',
+        content: 'C1',
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
+      expect(result.current.saveError).toBeNull()
+    })
+
+    it('stops and says so when the database refuses the write', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValue({ code: '42501', message: 'permission denied' })
+      const { result } = renderHook(() => useEmailAutosave([makeEmail(1)], 'camp', vi.fn()))
+
+      await editAndFlush(result, 'Refused')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10 * 60_000)
+      })
+
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(1)
+      expect(result.current.saveError).toMatch(/could not be saved/i)
+      expect(result.current.isSaving).toBe(false)
+    })
+
+    it('drops the error when the sequence is replaced while a retry waits', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
+      const { result, rerender } = renderHook(
+        ({ emails }) => useEmailAutosave(emails, 'camp', vi.fn()),
+        { initialProps: { emails: [makeEmail(1)] } },
+      )
+
+      await editAndFlush(result, 'Old sequence')
+      expect(result.current.saveError).toMatch(/not saved yet/i)
+      rerender({ emails: [] })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000)
+      })
+
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(1)
+      expect(result.current.saveError).toBeNull()
+      expect(result.current.isSaving).toBe(false)
     })
 
     it('does not carry a save error into the next campaign', async () => {

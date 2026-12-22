@@ -24,10 +24,31 @@ type Snapshot = { subject: string; content: string }
 const emailKey = (campaignId: string | null, id: number) => `${campaignId ?? ''}:${id}`
 
 // Matched by name: tests mock the storage module without its error classes.
-const saveErrorMessage = (error: unknown) =>
+const isUnsavedEmail = (error: unknown) =>
   error instanceof Error && error.name === 'EmailNotSavedError'
-    ? 'This email was not saved, so your edits to it are not kept. Copy anything you need, then generate the sequence again.'
-    : 'Could not save your last edit. Check your connection; it saves again on your next change.'
+
+// The database answered and said no (bad data, a broken rule, no permission):
+// Postgres error classes 22, 23 and 42. Trying the same write again can't work.
+const isRefusedWrite = (error: unknown) => {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' && /^(22|23|42)[0-9A-Z]{3}$/.test(code)
+}
+
+const saveErrorMessage = (error: unknown) => {
+  if (isUnsavedEmail(error)) {
+    return 'This email was not saved, so your edits to it are not kept. Copy anything you need, then generate the sequence again.'
+  }
+  if (isRefusedWrite(error)) {
+    return 'Your last edit could not be saved. Copy your text, then reload the page and paste it back in.'
+  }
+  return 'Your last edit is not saved yet. Stay on this page: it keeps trying and saves by itself as soon as our database answers.'
+}
+
+// A failed write tries again by itself while the editor is open: sooner at
+// first, then every 30 s, so the banner's "saves by itself" stays true.
+const RETRY_FIRST_MS = 2_000
+const RETRY_MAX_MS = 30_000
+const retryDelay = (attempt: number) => Math.min(RETRY_FIRST_MS * 2 ** attempt, RETRY_MAX_MS)
 
 /**
  * Per-email autosave with versioning that captures *pauses*, not keystrokes.
@@ -56,6 +77,17 @@ export function useEmailAutosave(
   // this hook lifetime. Persists across re-renders without triggering them,
   // and resets naturally if the user navigates away and back.
   const trackedEditsRef = useRef<Set<string>>(new Set())
+  // Failed attempts in a row per email, for the retry backoff.
+  const retryCountRef = useRef<Map<number, number>>(new Map())
+  // A write flushed on unmount must not retry later: its text is frozen and
+  // would overwrite what a newer editor saved since.
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   // Writes started but not finished. `isSaving` covers these and the ones
   // still waiting out the debounce, so the UI never says "Saved" early.
   const inFlightRef = useRef(0)
@@ -109,6 +141,8 @@ export function useEmailAutosave(
       emailsRef.current = emailsRef.current.map((e) => (e.id === id ? { ...e, ...updates } : e))
 
       if (!currentCampaignId) return
+      // A new edit restarts the retry backoff from its shortest wait.
+      retryCountRef.current.delete(id)
 
       // Reset any pending debounce for this email — only the latest paused
       // state for a given email gets persisted/versioned.
@@ -124,7 +158,28 @@ export function useEmailAutosave(
         setInFlight(inFlightRef.current)
         try {
           const currentEmail = emailsRef.current.find((e) => e.id === id)
-          if (!currentEmail) return
+          if (!currentEmail) {
+            // The sequence was replaced (Regenerate), so the edit has no email left.
+            retryCountRef.current.delete(id)
+            if (isCurrentCampaign()) setSaveError(null)
+            return
+          }
+
+          // A retry can come long after the edit, and the email may have changed on
+          // another device since. Keep that text in the version history before
+          // writing over it; if that fails, this attempt fails and tries again.
+          if (retryCountRef.current.has(id) && currentEmail.uuid) {
+            const stored = await campaignService.getEmail(currentCampaignId, id)
+            if (
+              stored &&
+              (stored.subject !== currentEmail.subject || stored.content !== currentEmail.content)
+            ) {
+              await versionStorageService.saveVersion(currentEmail.uuid, currentEmail.day, {
+                subject: stored.subject,
+                content: stored.content,
+              })
+            }
+          }
 
           if (!skipVersioning && currentEmail.uuid) {
             const snapshot = previousSnapshotRef.current.get(emailKey(currentCampaignId, id))
@@ -155,6 +210,7 @@ export function useEmailAutosave(
             content: currentEmail.content,
             preview: currentEmail.preview,
           })
+          retryCountRef.current.delete(id)
           setLastSaved(new Date())
           if (isCurrentCampaign()) setSaveError(null)
 
@@ -169,8 +225,23 @@ export function useEmailAutosave(
           }
         } catch (error) {
           console.error('Failed to save email to database:', error)
-          // No retry here: the next edit writes again, so a failure can't loop.
-          if (isCurrentCampaign()) setSaveError(saveErrorMessage(error))
+          if (isCurrentCampaign()) {
+            setSaveError(saveErrorMessage(error))
+            // Keep the edit pending and try again with backoff, unless a newer
+            // edit already queued its own write. A write that can never work (no
+            // database row, or one the database refuses) does not retry.
+            const attempt = retryCountRef.current.get(id) ?? 0
+            const canRetry = !isUnsavedEmail(error) && !isRefusedWrite(error)
+            if (canRetry && !saveTimerRef.current.has(id) && mountedRef.current) {
+              retryCountRef.current.set(id, attempt + 1)
+              saveTimerRef.current.set(
+                id,
+                setTimeout(() => void write(), retryDelay(attempt)),
+              )
+              pendingWriteRef.current.set(id, write)
+              setPendingCount(pendingWriteRef.current.size)
+            }
+          }
         } finally {
           inFlightRef.current -= 1
           setInFlight(inFlightRef.current)
