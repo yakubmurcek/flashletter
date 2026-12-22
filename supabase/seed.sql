@@ -24,9 +24,9 @@ where u.email in ('alice@example.com', 'bob@example.com');
 
 insert into public.campaigns (id, user_id, name, landing_page_url, tone, campaign_type, days, status)
 values
-  ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+  ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111',
    'Alice launch', 'https://example.com/alice', 'friendly', 'launch', 3, 'draft'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222',
+  ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222',
    'Bob onboarding', 'https://example.com/bob', 'professional', 'onboarding', 3, 'draft');
 
 insert into public.emails (campaign_id, day, subject, preview, content)

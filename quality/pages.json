@@ -52,17 +52,17 @@
       "signedIn": true
     },
     {
-      "path": "/create/configure?campaign=bbbbbbbb-0000-0000-0000-000000000001",
+      "path": "/create/configure?campaign=bbbbbbbb-0000-4000-8000-000000000001",
       "name": "create › settings",
       "signedIn": true
     },
     {
-      "path": "/create/editor?campaign=bbbbbbbb-0000-0000-0000-000000000001",
+      "path": "/create/editor?campaign=bbbbbbbb-0000-4000-8000-000000000001",
       "name": "create › editor",
       "signedIn": true
     },
     {
-      "path": "/create/history?campaign=bbbbbbbb-0000-0000-0000-000000000001&emailId=1",
+      "path": "/create/history?campaign=bbbbbbbb-0000-4000-8000-000000000001&emailId=1",
       "name": "create › history",
       "signedIn": true
     }

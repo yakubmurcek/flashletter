@@ -73,6 +73,9 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': 'Email body',
         class: cn(
           // text-foreground/90 everywhere: Tailwind's default prose body is a cool
           // grey that clashed with the warm list text.
