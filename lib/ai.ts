@@ -145,13 +145,21 @@ export function isRateLimitError(error: unknown): boolean {
 export const AI_UNAVAILABLE_MESSAGE =
   'The AI writer is not reachable right now. Your page and settings are saved, so try again in a few minutes.'
 
+// What an `error` event inside a started answer says when Claude itself is failing.
+const STREAM_OUTAGE_TYPES = new Set(['overloaded_error', 'api_error', 'timeout_error'])
+
 /**
  * Claude could not be reached or failed on its side (5xx, overloaded, timeout,
- * connection, or our key refused), after the SDK's own retries.
+ * connection, or our key refused), after the SDK's own retries. An answer can also
+ * fail after it started: then the SDK reports an error event without a status, or,
+ * when the connection drops, a plain AnthropicError around fetch's TypeError.
  */
 export function isAiUnavailableError(error: unknown): boolean {
   if (error instanceof Anthropic.APIConnectionError) return true
-  if (!(error instanceof Anthropic.APIError)) return false
-  const status = error.status ?? 0
+  if (!(error instanceof Anthropic.APIError)) {
+    return error instanceof Anthropic.AnthropicError && error.cause instanceof TypeError
+  }
+  if (error.status === undefined) return STREAM_OUTAGE_TYPES.has(error.type ?? '')
+  const status = error.status
   return status >= 500 || status === 401 || status === 403
 }

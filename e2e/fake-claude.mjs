@@ -3,7 +3,7 @@
 // spend money, never wait on the real model and never fail because Anthropic is down.
 //
 // An outage test switches it off for its own requests only (tests run in parallel):
-// POST /__outage {"marker": "...", "mode": "500" | "hang" | "up"} makes every request
+// POST /__outage {"marker": "...", "mode": "500" | "hang" | "overloaded" | "drop" | "up"} makes every request
 // whose body contains the marker (e.g. in the landing-page URL) fail that way.
 //
 // It answers every streamed request with JSON that fits the request's output schema
@@ -111,6 +111,14 @@ createServer((req, res) => {
     }
     // No answer at all: the app's own timeout has to end the wait.
     if (outage === 'hang') return
+    // The answer starts, then Claude reports an overload or the connection drops.
+    if (outage === 'overloaded' || outage === 'drop') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+      res.write('event: ping\ndata: {"type":"ping"}\n\n')
+      if (outage === 'drop') return setTimeout(() => res.destroy(), 100)
+      const error = { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }
+      return res.end(`event: error\ndata: ${JSON.stringify(error)}\n\n`)
+    }
     const body = JSON.parse(raw || '{}')
     const text = answer(body)
     const usage = { input_tokens: 1, output_tokens: 1 }

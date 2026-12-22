@@ -12,9 +12,11 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
   // Only the client is faked; the error classes stay real so `instanceof`
   // checks in lib/ai.ts behave exactly as in production.
   class MockAnthropic {
+    static AnthropicError = Real.AnthropicError
     static APIError = Real.APIError
     static RateLimitError = Real.RateLimitError
     static APIConnectionError = Real.APIConnectionError
+    static APIUserAbortError = Real.APIUserAbortError
     static APIConnectionTimeoutError = Real.APIConnectionTimeoutError
     beta = { messages: { stream: (...args: unknown[]) => streamMock(...args) } }
     constructor(options: unknown) {
@@ -284,6 +286,22 @@ describe('isAiUnavailableError', () => {
     expect(isAiUnavailableError(apiError(401))).toBe(true)
     expect(isAiUnavailableError(new Anthropic.APIConnectionError({ message: 'reset' }))).toBe(true)
     expect(isAiUnavailableError(new Anthropic.APIConnectionTimeoutError())).toBe(true)
+  })
+
+  // Bug: these reach us without an HTTP status, so the user saw raw JSON or "terminated".
+  it('is true when a started answer ends in an overload or a dropped connection', () => {
+    const midStream = (type: Anthropic.ErrorType) =>
+      new Anthropic.APIError(undefined, { error: { type } }, undefined, new Headers(), type)
+    expect(isAiUnavailableError(midStream('overloaded_error'))).toBe(true)
+    expect(isAiUnavailableError(midStream('api_error'))).toBe(true)
+    expect(isAiUnavailableError(midStream('invalid_request_error'))).toBe(false)
+
+    const dropped = Object.assign(new Anthropic.AnthropicError('terminated'), {
+      cause: new TypeError('terminated'),
+    })
+    expect(isAiUnavailableError(dropped)).toBe(true)
+    expect(isAiUnavailableError(new Anthropic.AnthropicError('stream has ended'))).toBe(false)
+    expect(isAiUnavailableError(new Anthropic.APIUserAbortError())).toBe(false)
   })
 
   it('is false for our own request errors, rate limits and non-SDK errors', () => {

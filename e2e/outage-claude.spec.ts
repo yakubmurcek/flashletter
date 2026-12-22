@@ -7,8 +7,14 @@ import { setClaudeOutage, signUpNewUser } from './helpers'
  * sequence for the same page and settings. Each test switches off only its own
  * requests (a marker in the landing-page URL), so other tests keep a working fake.
  */
-for (const mode of ['500', 'hang'] as const) {
-  test(`Claude ${mode === '500' ? 'erroring' : 'not answering'}: an honest message, then the work resumes`, async ({
+const outages = {
+  '500': 'erroring',
+  hang: 'not answering',
+  overloaded: 'overloaded mid-answer',
+  drop: 'cut off mid-answer',
+} as const
+for (const [mode, what] of Object.entries(outages) as [keyof typeof outages, string][]) {
+  test(`Claude ${what}: an honest message, then the work resumes`, async ({
     page,
     request,
   }, testInfo) => {
@@ -28,7 +34,9 @@ for (const mode of ['500', 'hang'] as const) {
       .filter({ visible: true })
     await expect(message.first()).toBeVisible({ timeout: 60_000 })
     await expect(
-      page.getByText(/api_error|timed out|"type":"error"/).filter({ visible: true }),
+      page
+        .getByText(/api_error|overloaded_error|terminated|timed out|"type":"error"/)
+        .filter({ visible: true }),
     ).toHaveCount(0)
 
     // Claude is back: the campaign kept its page and settings, so one click finishes it.
