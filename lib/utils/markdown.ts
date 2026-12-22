@@ -63,14 +63,15 @@ export function markdownToHtml(text: string): string {
     const bullet = /^[-*•] (.+)$/.exec(line)
     const numbered = /^\d+[.)] (.+)$/.exec(line)
     if (bullet) {
-      addItem('ul', bullet[1])
+      addItem('ul', bullet[1] ?? '')
     } else if (numbered) {
-      addItem('ol', numbered[1])
+      addItem('ol', numbered[1] ?? '')
     } else {
       flushList()
       if (heading) {
-        const level = heading[1].length
-        blocks.push(`${HEADING_OPEN[level]}${renderInline(heading[2])}</h${level}>`)
+        const [, hashes = '', text = ''] = heading
+        const level = hashes.length
+        blocks.push(`${HEADING_OPEN[level]}${renderInline(text)}</h${level}>`)
       } else {
         blocks.push(`${PARAGRAPH_OPEN}${renderInline(line)}</p>`)
       }
@@ -78,22 +79,4 @@ export function markdownToHtml(text: string): string {
   }
   flushList()
   return blocks.join('\n')
-}
-
-export function htmlToMarkdown(html: string): string {
-  let markdown = html
-  markdown = markdown.replace(/<h1[^>]*>(.*?)<\/h1>/gi, '# $1\n\n')
-  markdown = markdown.replace(/<h2[^>]*>(.*?)<\/h2>/gi, '## $1\n\n')
-  markdown = markdown.replace(/<h3[^>]*>(.*?)<\/h3>/gi, '### $1\n\n')
-  markdown = markdown.replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, '[$2]($1)')
-  markdown = markdown.replace(/<strong>(.*?)<\/strong>/gi, '**$1**')
-  markdown = markdown.replace(/<b>(.*?)<\/b>/gi, '**$1**')
-  markdown = markdown.replace(/<em>(.*?)<\/em>/gi, '*$1*')
-  markdown = markdown.replace(/<i>(.*?)<\/i>/gi, '*$1*')
-  markdown = markdown.replace(/<li[^>]*>(.*?)<\/li>/gi, '• $1\n')
-  markdown = markdown.replace(/<\/?ul[^>]*>/gi, '')
-  markdown = markdown.replace(/<p[^>]*>(.*?)<\/p>/gi, '$1\n\n')
-  markdown = markdown.replace(/<[^>]*>/g, '')
-  markdown = markdown.replace(/\n{3,}/g, '\n\n')
-  return markdown.trim()
 }

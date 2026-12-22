@@ -19,7 +19,7 @@ export const generateEmailsRequestSchema = z.object({
   landingContent: z.string().max(50_000).optional(),
   landingAnalysis: editedLandingPageAnalysisSchema.optional(),
   config: campaignConfigSchema,
-  campaignId: z.string().uuid().optional(),
+  campaignId: z.guid().optional(),
 })
 
 // Generate emails API response
@@ -45,7 +45,7 @@ export const scrapeLandingRequestSchema = z.object({
 })
 
 // Enhanced metadata schema
-export const enhancedMetadataSchema = z.object({
+const enhancedMetadataSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   keywords: z.array(z.string()).optional(),
@@ -70,7 +70,7 @@ export const enhancedMetadataSchema = z.object({
 })
 
 // Scrape stats schema
-export const scrapeStatsSchema = z.object({
+const scrapeStatsSchema = z.object({
   wordCount: z.number(),
   extractionMethod: z.enum(['static', 'dynamic']),
   cached: z.boolean(),
@@ -93,7 +93,7 @@ export const scrapeLandingResponseSchema = z.object({
 // auth.users.email yet); for authenticated users we ignore it and send to
 // their registered address so a typo in the dialog can't redirect the test.
 export const sendTestEmailRequestSchema = z.object({
-  campaignId: z.string().uuid(),
+  campaignId: z.guid(),
   emailDay: z.number().int().min(1).max(30),
   recipientEmail: z.string().email().max(254).optional(),
 })
@@ -108,11 +108,6 @@ export const sendTestEmailResponseSchema = z.object({
  * Exported types
  */
 
-export type GenerateEmailsRequest = z.infer<typeof generateEmailsRequestSchema>
-export type ScrapeLandingRequest = z.infer<typeof scrapeLandingRequestSchema>
 export type ScrapeLandingResponse = z.infer<typeof scrapeLandingResponseSchema>
-export type EnhancedMetadata = z.infer<typeof enhancedMetadataSchema>
-export type ScrapeStats = z.infer<typeof scrapeStatsSchema>
 export type GenerateEmailsResponse = z.infer<typeof generateEmailsResponseSchema>
-export type SendTestEmailRequest = z.infer<typeof sendTestEmailRequestSchema>
 export type SendTestEmailResponse = z.infer<typeof sendTestEmailResponseSchema>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { must } from './_helpers/must'
 import type { ScrapeStreamEvent } from '@/lib/types/scrape-progress'
 
 // Mock heavy dependencies before importing the route
@@ -71,8 +72,7 @@ async function readStreamEvents(response: Response): Promise<ScrapeStreamEvent[]
     const { value, done } = await reader.read()
     if (done) break
     buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf('\n')) !== -1) {
+    for (let idx = buffer.indexOf('\n'); idx !== -1; idx = buffer.indexOf('\n')) {
       const line = buffer.slice(0, idx).trim()
       buffer = buffer.slice(idx + 1)
       if (line) events.push(JSON.parse(line) as ScrapeStreamEvent)
@@ -234,10 +234,12 @@ describe('POST /api/scrape-landing/stream', () => {
     expect(stages).not.toContain('fetching')
     expect(stages).toEqual(['connecting', 'extracting', 'analyzing', 'synthesizing'])
 
-    const extractingEvent = events.find(
-      (e): e is Extract<ScrapeStreamEvent, { type: 'stage' }> =>
-        e.type === 'stage' && e.stageId === 'extracting',
-    )!
+    const extractingEvent = must(
+      events.find(
+        (e): e is Extract<ScrapeStreamEvent, { type: 'stage' }> =>
+          e.type === 'stage' && e.stageId === 'extracting',
+      ),
+    )
     expect(extractingEvent.context?.cached).toBe(true)
 
     expect(global.fetch).not.toHaveBeenCalled()
@@ -338,6 +340,19 @@ describe('POST /api/scrape-landing/stream', () => {
     const response = await POST(buildRequest({ url: 'https://example.com' }) as never)
     const events = await readStreamEvents(response)
     expect(events.find((e) => e.type === 'complete')).toBeDefined()
+  })
+
+  it('logs the visitor URL as data, never as the format string', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    shouldUseDynamicScrapingMock.mockReturnValue(true)
+    scrapeWithPlaywrightMock.mockRejectedValue(new Error('browser crashed'))
+    await readStreamEvents(await POST(buildRequest({ url: 'https://example.com/%s' }) as never))
+    for (const [format] of warn.mock.calls) expect(String(format)).not.toContain('example.com')
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('%s'),
+      'https://example.com/%s',
+      expect.any(Error),
+    )
   })
 
   it('uses Playwright directly when useDynamic=true is requested', async () => {

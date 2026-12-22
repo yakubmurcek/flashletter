@@ -19,8 +19,8 @@ export type { Campaign, CampaignWithEmails }
 type LandingPageMetadata = Record<string, unknown>
 
 const dbEmailRowSchema = z.object({
-  id: z.string().uuid(),
-  campaign_id: z.string().uuid(),
+  id: z.guid(),
+  campaign_id: z.guid(),
   day: z.number().int().min(1),
   subject: z.string(),
   preview: z.string().nullable(),
@@ -61,7 +61,7 @@ type CampaignUpdateData = CampaignInsertData & {
  * database (e.g. generation failed before saving it). Callers match on
  * `name`, so mocks of this module don't need to export the class.
  */
-export class EmailNotSavedError extends Error {
+class EmailNotSavedError extends Error {
   constructor(day: number) {
     super(`Day ${day} is not saved yet, so this edit was not kept.`)
     this.name = 'EmailNotSavedError'
@@ -111,7 +111,9 @@ export class CampaignStorageService {
       .single()
 
     if (error) {
-      if (error.code === 'PGRST116') return null // Not found
+      // Not found: no such row, or an id that is not a UUID at all (Postgres 22P02),
+      // which can never match one. Both must reach notFound(), not the error page.
+      if (error.code === 'PGRST116' || error.code === '22P02') return null
       throw error
     }
 

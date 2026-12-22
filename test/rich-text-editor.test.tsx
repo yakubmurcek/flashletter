@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
+import { must } from './_helpers/must'
 import { render, waitFor, act } from '@testing-library/react'
 import type { Editor } from '@tiptap/react'
 import { RichTextEditor } from '@/components/editor/rich-text-editor'
+import { at } from './_helpers/at'
 
 // Generated emails often bold the CTA link and put the sign-off under a
 // one-line closing; neither survives tiptap-markdown's round trip verbatim.
@@ -51,11 +53,11 @@ describe('RichTextEditor external content changes', () => {
     await waitFor(() => expect(getEditor()).not.toBeNull())
 
     act(() => {
-      getEditor()!.commands.insertContent('Quick note. ')
+      must(getEditor()).commands.insertContent('Quick note. ')
     })
 
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange.mock.calls[0][0]).toContain('Quick note.')
+    expect(at(onChange.mock.calls, 0)[0]).toContain('Quick note.')
   })
 
   // An AI edit arrives as an outside change; Cmd+Z must still take it back,
@@ -67,7 +69,7 @@ describe('RichTextEditor external content changes', () => {
     swapTo(DAY_2)
     await waitFor(() => expect(container.textContent).toContain('Book a demo'))
     act(() => {
-      getEditor()!.commands.undo()
+      must(getEditor()).commands.undo()
     })
 
     expect(container.textContent).toContain('Create your first project')
@@ -86,7 +88,7 @@ describe('RichTextEditor while focused', () => {
   it('shows an outside (AI) change that arrives while focused, without reporting it', async () => {
     const { container, onChange, swapTo, getEditor } = setup()
     await waitFor(() => expect(getEditor()).not.toBeNull())
-    const editor = getEditor()!
+    const editor = must(getEditor())
     focus(editor)
     act(() => {
       editor.commands.setTextSelection(5)
@@ -105,7 +107,7 @@ describe('RichTextEditor while focused', () => {
   it('saves the next keystroke on top of the AI text, not the stale text', async () => {
     const { onChange, swapTo, getEditor } = setup()
     await waitFor(() => expect(getEditor()).not.toBeNull())
-    const editor = getEditor()!
+    const editor = must(getEditor())
     focus(editor)
 
     swapTo(DAY_2)
@@ -115,8 +117,8 @@ describe('RichTextEditor while focused', () => {
     })
 
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange.mock.calls[0][0]).toContain('Book a demo')
-    expect(onChange.mock.calls[0][0]).not.toContain('Create your first project')
+    expect(at(onChange.mock.calls, 0)[0]).toContain('Book a demo')
+    expect(at(onChange.mock.calls, 0)[0]).not.toContain('Create your first project')
   })
 
   // tiptap-markdown does not round-trip `**[CTA](url)**` verbatim, so the
@@ -125,7 +127,7 @@ describe('RichTextEditor while focused', () => {
   it('does not re-apply its own echoed markdown while the user types', async () => {
     const { onChange, swapTo, getEditor } = setup()
     await waitFor(() => expect(getEditor()).not.toBeNull())
-    const editor = getEditor()!
+    const editor = must(getEditor())
     focus(editor)
 
     act(() => {
@@ -133,7 +135,7 @@ describe('RichTextEditor while focused', () => {
       editor.commands.insertContent('X')
     })
     expect(onChange).toHaveBeenCalledTimes(1)
-    const emitted = onChange.mock.calls[0][0] as string
+    const emitted = at(onChange.mock.calls, 0)[0] as string
     expect(emitted).not.toBe(DAY_1) // the round trip really is unstable
     const docBefore = editor.getJSON()
     const selBefore = editor.state.selection.from

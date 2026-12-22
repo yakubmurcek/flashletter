@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { EmailVersionStorageService } from '@/lib/services/email-version-storage.service'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -8,13 +8,13 @@ vi.mock('@/lib/utils/diff', () => ({
 
 describe('EmailVersionStorageService', () => {
   let service: EmailVersionStorageService
-  let mockSupabase: any
+  let mockSupabase: { from: Mock }
 
   beforeEach(() => {
     mockSupabase = {
       from: vi.fn(),
     }
-    service = new EmailVersionStorageService(mockSupabase as SupabaseClient)
+    service = new EmailVersionStorageService(mockSupabase as unknown as SupabaseClient)
     vi.clearAllMocks()
   })
 
@@ -198,8 +198,8 @@ describe('EmailVersionStorageService', () => {
       const result = await service.getVersions('email-uuid')
 
       expect(result).toHaveLength(2)
-      expect(result[0].id).toBe('ver-1')
-      expect(result[1].id).toBe('ver-2')
+      expect(result[0]?.id).toBe('ver-1')
+      expect(result[1]?.id).toBe('ver-2')
     })
   })
 
