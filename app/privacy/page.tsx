@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { AppShell } from '@/components/layouts/app-shell'
+import { CONTACT_EMAIL } from '@/lib/constants/app'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -10,8 +11,6 @@ export const metadata: Metadata = {
 }
 
 const LAST_UPDATED = 'October 7, 2026'
-const CONTACT_EMAIL = 'jakub@flashletter.app'
-
 const mail = (
   <a
     href={`mailto:${CONTACT_EMAIL}`}

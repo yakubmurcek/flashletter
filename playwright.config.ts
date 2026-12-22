@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { LOCAL_ANON_KEY, LOCAL_SUPABASE_URL } from './e2e/local-supabase'
+import { LOCAL_ANON_KEY, LOCAL_SERVICE_ROLE_KEY, LOCAL_SUPABASE_URL } from './e2e/local-supabase'
 
 /**
  * End-to-end tests of the main user flows, against the local Supabase
@@ -8,8 +8,9 @@ import { LOCAL_ANON_KEY, LOCAL_SUPABASE_URL } from './e2e/local-supabase'
  */
 const PORT = Number(process.env.E2E_PORT ?? 3417)
 const FAKE_CLAUDE_PORT = 4517
+
 /** A fake server secret; built at run time so secret scanners do not flag this file. */
-const fakeSecret = (prefix: string) => `${prefix}e2e0canary0${'x'.repeat(24)}`
+export const fakeSecret = (prefix: string) => `${prefix}e2e0canary0${'x'.repeat(24)}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -42,6 +43,7 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SUPABASE_URL: LOCAL_SUPABASE_URL,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: LOCAL_ANON_KEY,
+        SUPABASE_SERVICE_ROLE_KEY: LOCAL_SERVICE_ROLE_KEY,
         NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
         // Server-only secrets get fakes in their real formats, marked e2e0canary0, so the
         // bundle scan after this build (scripts/check-client-bundle.sh) sees any that leak.

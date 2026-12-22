@@ -691,7 +691,6 @@ GRANT ALL ON TABLE public.waitlist TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.waitlist_admin_list() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.waitlist_admin_list() TO anon;
 GRANT ALL ON FUNCTION public.waitlist_admin_list() TO authenticated;
 GRANT ALL ON FUNCTION public.waitlist_admin_list() TO service_role;
 
@@ -709,8 +708,6 @@ GRANT ALL ON FUNCTION public.waitlist_join(p_email text, p_name text, p_privacy_
 --
 
 REVOKE ALL ON FUNCTION public.waitlist_unsubscribe(p_email text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.waitlist_unsubscribe(p_email text) TO anon;
-GRANT ALL ON FUNCTION public.waitlist_unsubscribe(p_email text) TO authenticated;
 GRANT ALL ON FUNCTION public.waitlist_unsubscribe(p_email text) TO service_role;
 
 --

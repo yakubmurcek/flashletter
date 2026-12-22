@@ -45,3 +45,6 @@ export const LANDING_PAGE_CONFIG = {
 } as const
 
 // Type definitions for better TypeScript support
+
+/** Where people reach us: footer, account, legal pages and unsubscribe all show this one. */
+export const CONTACT_EMAIL = 'hello@jakubmurcek.com'
