@@ -76,6 +76,8 @@ for (const entry of pages.pages) {
   test(`layout and accessibility: ${entry.name}`, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
+    // Text halfway through a fade-in reads as low contrast: measure the page at rest.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     if (entry.signedIn) {
       const login = pages.login
       if (!login) throw new Error(`${entry.path} is signedIn but quality/pages.json has no login`)
@@ -93,6 +95,11 @@ for (const entry of pages.pages) {
       'the page redirected; list where it lands, or log in first',
     ).toBe(new URL(entry.path, page.url()).pathname)
     await page.evaluate(() => document.fonts.ready)
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+    )
 
     expect(await layoutProblems(page), 'layout problems').toEqual([])
     expect(errors, 'uncaught errors in the page').toEqual([])

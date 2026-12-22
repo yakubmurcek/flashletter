@@ -67,11 +67,7 @@
       "signedIn": true
     }
   ],
-  "axeKnown": {
-    "/": {
-      "color-contrast": 1
-    }
-  },
+  "axeKnown": {},
   "notChecked": {
     "/admin/waitlist": "only for waitlist admins; the seeded users are none",
     "/campaigns/[id]": "only redirects to the editor",

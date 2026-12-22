@@ -214,6 +214,7 @@ function HistoryPageContent() {
               className="gap-2"
             >
               <Link
+                aria-label="Back to editor"
                 href={
                   validCampaignId
                     ? `/create/editor?email=${emailId}&campaign=${validCampaignId}`
