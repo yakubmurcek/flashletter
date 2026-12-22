@@ -5,8 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AppShell } from '@/components/layouts/app-shell'
 import { CheckCircle, AlertCircle, Mail } from 'lucide-react'
-
-const CONTACT_EMAIL = 'jakub@flashletter.app'
+import { CONTACT_EMAIL } from '@/lib/constants/app'
 
 const SUCCESS_MESSAGE =
   'You have been successfully removed from our waitlist. You will no longer receive updates from us.'

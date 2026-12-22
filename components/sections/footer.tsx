@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { BrandMark } from '@/components/brand/brand-mark'
-import { LANDING_PAGE_CONFIG } from '@/lib/constants/app'
+import { CONTACT_EMAIL, LANDING_PAGE_CONFIG } from '@/lib/constants/app'
 
 export function Footer() {
   const year = new Date().getFullYear()
@@ -75,7 +75,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="mailto:jakub@flashletter.app"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="text-foreground hover:text-primary transition-colors"
                 >
                   Contact

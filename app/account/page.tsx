@@ -20,6 +20,7 @@ import {
   isBillingEnabled,
   type SubscriptionSummary,
 } from '@/lib/billing/stripe'
+import { CONTACT_EMAIL } from '@/lib/constants/app'
 
 export const metadata: Metadata = {
   title: 'Account',
@@ -171,10 +172,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </Button>
         . Questions about billing? Write to{' '}
         <a
-          href="mailto:jakub@flashletter.app"
+          href={`mailto:${CONTACT_EMAIL}`}
           className="text-primary hover:underline"
         >
-          jakub@flashletter.app
+          {CONTACT_EMAIL}
         </a>
         .
       </p>
