@@ -3,7 +3,7 @@
     {
       "concern": "hollow-tests",
       "tool": "vitest expect.hasAssertions",
-      "runs": "every push",
+      "runs": "every PR and push to main",
       "canaries": ["hollow test"]
     }
   ]

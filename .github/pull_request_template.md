@@ -20,6 +20,6 @@
 
 ## Checks loosened
 
-<!-- None, or one line per loosened check: "Quality-exception: <why>" (the guard reads this description). -->
+<!-- None, or one line per loosened check: "Quality-exception: <why>". -->
 
 None.
