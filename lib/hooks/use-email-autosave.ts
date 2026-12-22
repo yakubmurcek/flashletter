@@ -34,12 +34,14 @@ const isRefusedWrite = (error: unknown) => {
   return typeof code === 'string' && /^(22|23|42)[0-9A-Z]{3}$/.test(code)
 }
 
-const saveErrorMessage = (error: unknown) => {
+type SaveError = { message: string; final: boolean; uuid: Email['uuid'] }
+
+const saveErrorMessage = (error: unknown, day: number) => {
   if (isUnsavedEmail(error)) {
     return 'This email was not saved, so your edits to it are not kept. Copy anything you need, then generate the sequence again.'
   }
   if (isRefusedWrite(error)) {
-    return 'Your last edit could not be saved. Copy your text, then reload the page and paste it back in.'
+    return `Your last edit to Day ${day} could not be saved. Copy your text, then reload the page and paste it back in.`
   }
   return 'Your last edit is not saved yet. Stay on this page: it keeps trying and saves by itself as soon as our database answers.'
 }
@@ -77,17 +79,18 @@ export function useEmailAutosave(
   // this hook lifetime. Persists across re-renders without triggering them,
   // and resets naturally if the user navigates away and back.
   const trackedEditsRef = useRef<Set<string>>(new Set())
-  // Failed attempts in a row per email, for the retry backoff.
+  // Failed attempts in a row per email, for the retry backoff. A new edit resets it.
   const retryCountRef = useRef<Map<number, number>>(new Map())
-  // A write flushed on unmount must not retry later: its text is frozen and
-  // would overwrite what a newer editor saved since.
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+  // Emails whose last write failed. Only a write that works clears it: until
+  // then the stored text may have come from another device.
+  const failedWritesRef = useRef<Set<string>>(new Set())
+  // The last write started per email. The next one waits for it, so a slow
+  // write can't finish after a newer one and put the old text back.
+  const lastWriteRef = useRef<Map<string, Promise<void>>>(new Map())
+  // Goes up when the editor closes or shows another campaign. A write from
+  // before that keeps the text it started with (the emails ref now holds other
+  // text) and does not retry: it would overwrite what a newer editor saved.
+  const visitRef = useRef(0)
   // Writes started but not finished. `isSaving` covers these and the ones
   // still waiting out the debounce, so the UI never says "Saved" early.
   const inFlightRef = useRef(0)
@@ -95,14 +98,26 @@ export function useEmailAutosave(
   const [pendingCount, setPendingCount] = useState(0)
   const isSaving = inFlight > 0 || pendingCount > 0
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveErrors, setSaveErrors] = useState<Record<number, SaveError>>({})
+  const setErrorFor = useCallback((id: number, error: SaveError | null) => {
+    setSaveErrors(({ [id]: _old, ...rest }) => (error ? { ...rest, [id]: error } : rest))
+  }, [])
+  // One banner for all emails: text the user must copy comes before text that
+  // still saves by itself. An error goes with its email when Regenerate replaces it.
+  const saveError = useMemo(() => {
+    const shown = emails.flatMap((e) => {
+      const error = saveErrors[e.id]
+      return error && error.uuid === e.uuid ? [error] : []
+    })
+    return (shown.find((e) => e.final) ?? shown[0])?.message ?? null
+  }, [emails, saveErrors])
   // A write flushed while switching campaigns finishes after the switch;
   // its result must not show up on the next campaign.
   const currentCampaignIdRef = useRef(currentCampaignId)
   currentCampaignIdRef.current = currentCampaignId
   // biome-ignore lint/correctness/useExhaustiveDependencies: currentCampaignId is the trigger: another campaign starts with no save error.
   useEffect(() => {
-    setSaveError(null)
+    setSaveErrors({})
   }, [currentCampaignId])
 
   // Latest emails array — read inside the deferred timer so the saved data
@@ -150,25 +165,27 @@ export function useEmailAutosave(
       if (existingTimer) clearTimeout(existingTimer)
 
       const isCurrentCampaign = () => currentCampaignIdRef.current === currentCampaignId
-      const write = async () => {
-        saveTimerRef.current.delete(id)
-        pendingWriteRef.current.delete(id)
-        setPendingCount(pendingWriteRef.current.size)
-        inFlightRef.current += 1
-        setInFlight(inFlightRef.current)
+      const key = emailKey(currentCampaignId, id)
+      const visit = visitRef.current
+      const sameVisit = () => visitRef.current === visit
+      const latestText = () => emailsRef.current.find((e) => e.id === id)
+
+      const store = async (textAtStart: Email | undefined) => {
+        // Read after any wait, so it is the newest text.
+        const currentEmail = sameVisit() ? latestText() : textAtStart
         try {
-          const currentEmail = emailsRef.current.find((e) => e.id === id)
           if (!currentEmail) {
             // The sequence was replaced (Regenerate), so the edit has no email left.
             retryCountRef.current.delete(id)
-            if (isCurrentCampaign()) setSaveError(null)
+            failedWritesRef.current.delete(key)
+            if (isCurrentCampaign()) setErrorFor(id, null)
             return
           }
 
-          // A retry can come long after the edit, and the email may have changed on
-          // another device since. Keep that text in the version history before
-          // writing over it; if that fails, this attempt fails and tries again.
-          if (retryCountRef.current.has(id) && currentEmail.uuid) {
+          // After a failed write the email may have changed on another device.
+          // Keep that text in the version history before writing over it; if that
+          // fails, this attempt fails and tries again.
+          if (failedWritesRef.current.has(key) && currentEmail.uuid) {
             const stored = await campaignService.getEmail(currentCampaignId, id)
             if (
               stored &&
@@ -182,7 +199,7 @@ export function useEmailAutosave(
           }
 
           if (!skipVersioning && currentEmail.uuid) {
-            const snapshot = previousSnapshotRef.current.get(emailKey(currentCampaignId, id))
+            const snapshot = previousSnapshotRef.current.get(key)
             if (
               snapshot &&
               (snapshot.subject !== currentEmail.subject ||
@@ -198,7 +215,7 @@ export function useEmailAutosave(
                 console.error('Failed to save version:', error)
                 // Continue with the DB update even if versioning fails.
               }
-              previousSnapshotRef.current.set(emailKey(currentCampaignId, id), {
+              previousSnapshotRef.current.set(key, {
                 subject: currentEmail.subject,
                 content: currentEmail.content,
               })
@@ -211,28 +228,33 @@ export function useEmailAutosave(
             preview: currentEmail.preview,
           })
           retryCountRef.current.delete(id)
+          failedWritesRef.current.delete(key)
           setLastSaved(new Date())
-          if (isCurrentCampaign()) setSaveError(null)
+          if (isCurrentCampaign()) setErrorFor(id, null)
 
           // Fire once per (email id, hook lifetime). The funnel cares about
           // "did the user actually engage with the editor for this day," not
           // raw keystroke volume, and the snapshot guard above means we only
           // get here when the content genuinely changed.
-          const editKey = emailKey(currentCampaignId, id)
-          if (!trackedEditsRef.current.has(editKey) && !skipVersioning) {
-            trackedEditsRef.current.add(editKey)
+          if (!trackedEditsRef.current.has(key) && !skipVersioning) {
+            trackedEditsRef.current.add(key)
             track('email_edited', { day: currentEmail.day })
           }
         } catch (error) {
           console.error('Failed to save email to database:', error)
+          failedWritesRef.current.add(key)
           if (isCurrentCampaign()) {
-            setSaveError(saveErrorMessage(error))
+            const canRetry = !isUnsavedEmail(error) && !isRefusedWrite(error)
+            setErrorFor(id, {
+              message: saveErrorMessage(error, currentEmail?.day ?? id),
+              final: !canRetry,
+              uuid: currentEmail?.uuid,
+            })
             // Keep the edit pending and try again with backoff, unless a newer
             // edit already queued its own write. A write that can never work (no
             // database row, or one the database refuses) does not retry.
             const attempt = retryCountRef.current.get(id) ?? 0
-            const canRetry = !isUnsavedEmail(error) && !isRefusedWrite(error)
-            if (canRetry && !saveTimerRef.current.has(id) && mountedRef.current) {
+            if (canRetry && !saveTimerRef.current.has(id) && sameVisit()) {
               retryCountRef.current.set(id, attempt + 1)
               saveTimerRef.current.set(
                 id,
@@ -242,7 +264,23 @@ export function useEmailAutosave(
               setPendingCount(pendingWriteRef.current.size)
             }
           }
+        }
+      }
+
+      const write = async () => {
+        saveTimerRef.current.delete(id)
+        pendingWriteRef.current.delete(id)
+        setPendingCount(pendingWriteRef.current.size)
+        inFlightRef.current += 1
+        setInFlight(inFlightRef.current)
+        const text = latestText()
+        const before = lastWriteRef.current.get(key)
+        const mine = before !== undefined ? before.then(() => store(text)) : store(text)
+        lastWriteRef.current.set(key, mine)
+        try {
+          await mine
         } finally {
+          if (lastWriteRef.current.get(key) === mine) lastWriteRef.current.delete(key)
           inFlightRef.current -= 1
           setInFlight(inFlightRef.current)
         }
@@ -263,7 +301,7 @@ export function useEmailAutosave(
       pendingWriteRef.current.set(id, write)
       setPendingCount(pendingWriteRef.current.size)
     },
-    [currentCampaignId, updateEmail, campaignService, versionStorageService],
+    [currentCampaignId, updateEmail, campaignService, versionStorageService, setErrorFor],
   )
 
   const cleanup = useCallback(() => {
@@ -320,6 +358,7 @@ export function useEmailAutosave(
       const pending = [...writes.values()]
       writes.clear()
       for (const write of pending) void write()
+      visitRef.current += 1
     }
   }, [currentCampaignId])
 

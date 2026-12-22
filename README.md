@@ -310,8 +310,6 @@ prompt-cached. See [Anthropic pricing](https://www.anthropic.com/pricing#api).
 build and the local database (`pnpm db:start` first). Claude is replaced by a local fake
 (`e2e/fake-claude.mjs`), so the tests cost nothing and never depend on the real model. The upgrade
 flow runs when `STRIPE_SECRET_KEY_TEST` holds a Stripe test-mode key and stops at Stripe's checkout page.
-`e2e/outage-database.spec.ts` cuts the browser off from the database during autosave: the user is told, and the
-edit saves by itself once the connection is back.
 
 `e2e/ownership.spec.ts` is the ID-swap test: one fake user asks for the other's campaign by its id,
 through the API routes and straight at the database with their own token, reading and writing. A

@@ -610,6 +610,105 @@ describe('useEmailAutosave', () => {
       expect(result.current.isSaving).toBe(false)
     })
 
+    // Bug: the retry read its text, then waited for the stored text. Typing
+    // saved meanwhile was overwritten by the older text, under a "Saved".
+    it('a slow retry never finishes over newer typing', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValueOnce(new Error('Failed to fetch'))
+      let answer = (_stored: Email | null) => {}
+      getEmailMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      const emails = [makeEmail(1)]
+      const { result } = renderHook(() => useEmailAutosave(emails, 'camp', vi.fn()))
+
+      await editAndFlush(result, 'Old')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000)
+      })
+      await editAndFlush(result, 'New')
+      expect(result.current.isSaving).toBe(true)
+      await act(async () => {
+        answer(null)
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const written = updateEmailDbMock.mock.calls.map((call) => call[2].subject)
+      expect(written).toEqual(['Old', 'Old', 'New'])
+      expect(result.current.isSaving).toBe(false)
+    })
+
+    // Bug: typing before the retry fired reset the counter that also asked for
+    // the check, so the phone's text was overwritten without a version.
+    it('typing before the retry still keeps text saved from another device', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValueOnce(new Error('Failed to fetch'))
+      getEmailMock.mockResolvedValue({ ...makeEmail(1), subject: 'From my phone' })
+      const { result } = renderHook(() => useEmailAutosave([makeEmail(1)], 'camp', vi.fn()))
+
+      await editAndFlush(result, 'From my laptop')
+      saveVersionMock.mockClear()
+      await editAndFlush(result, 'From my laptop, more')
+
+      expect(saveVersionMock).toHaveBeenCalledWith('uuid-1', 1, {
+        subject: 'From my phone',
+        content: 'C1',
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
+      // Saved again: the next edit has nothing to check.
+      getEmailMock.mockClear()
+      await editAndFlush(result, 'Later')
+      expect(getEmailMock).not.toHaveBeenCalled()
+    })
+
+    it('saving another email does not hide that one was refused', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValueOnce({ code: '23514', message: 'check violation' })
+      const emails = [makeEmail(1), makeEmail(2)]
+      const { result, rerender } = renderHook(
+        ({ list }) => useEmailAutosave(list, 'camp', vi.fn()),
+        { initialProps: { list: emails } },
+      )
+
+      await editAndFlush(result, 'Refused')
+      await act(async () => {
+        await result.current.saveEmail(2, { subject: 'Fine' })
+        await vi.advanceTimersByTimeAsync(EMAIL_SAVE_DEBOUNCE_MS + 50)
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
+      expect(result.current.saveError).toMatch(/Day 1 could not be saved/)
+
+      // A regenerated sequence has new emails: the old refusal is not theirs.
+      rerender({ list: [makeEmail(1, 'new-1'), makeEmail(2, 'new-2')] })
+      expect(result.current.saveError).toBeNull()
+    })
+
+    it('a write that waited across a campaign switch keeps its own text', async () => {
+      let finish = () => {}
+      updateEmailDbMock.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      )
+      const { result, rerender } = renderHook(
+        ({ campaignId, list }: { campaignId: string; list: Email[] }) =>
+          useEmailAutosave(list, campaignId, vi.fn()),
+        { initialProps: { campaignId: 'camp-a', list: [makeEmail(1)] } },
+      )
+
+      await editAndFlush(result, 'A1')
+      await act(async () => {
+        await result.current.saveEmail(1, { subject: 'A2' })
+      })
+      rerender({ campaignId: 'camp-b', list: [{ ...makeEmail(1), subject: 'B' }] })
+      await act(async () => {
+        finish()
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(updateEmailDbMock).toHaveBeenLastCalledWith(
+        'camp-a',
+        1,
+        expect.objectContaining({ subject: 'A2' }),
+      )
+    })
+
     it('drops the error when the sequence is replaced while a retry waits', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
