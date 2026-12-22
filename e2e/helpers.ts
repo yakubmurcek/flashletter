@@ -39,7 +39,7 @@ async function giveOwnClientIp(page: Page) {
 }
 
 /** Port of e2e/fake-claude.mjs; playwright.config.ts starts it there. */
-export const FAKE_CLAUDE_URL = 'http://127.0.0.1:4517'
+const FAKE_CLAUDE_URL = 'http://127.0.0.1:4517'
 
 /** Makes the fake Claude fail every request that contains `marker` ("up" ends it). */
 export async function setClaudeOutage(
