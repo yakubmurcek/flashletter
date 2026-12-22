@@ -681,6 +681,34 @@ describe('useEmailAutosave', () => {
       expect(result.current.saveError).toBeNull()
     })
 
+    it('a write that waited across a campaign switch keeps its own text', async () => {
+      let finish = () => {}
+      updateEmailDbMock.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      )
+      const { result, rerender } = renderHook(
+        ({ campaignId, list }: { campaignId: string; list: Email[] }) =>
+          useEmailAutosave(list, campaignId, vi.fn()),
+        { initialProps: { campaignId: 'camp-a', list: [makeEmail(1)] } },
+      )
+
+      await editAndFlush(result, 'A1')
+      await act(async () => {
+        await result.current.saveEmail(1, { subject: 'A2' })
+      })
+      rerender({ campaignId: 'camp-b', list: [{ ...makeEmail(1), subject: 'B' }] })
+      await act(async () => {
+        finish()
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(updateEmailDbMock).toHaveBeenLastCalledWith(
+        'camp-a',
+        1,
+        expect.objectContaining({ subject: 'A2' }),
+      )
+    })
+
     it('drops the error when the sequence is replaced while a retry waits', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
