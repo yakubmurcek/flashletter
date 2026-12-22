@@ -709,6 +709,36 @@ describe('useEmailAutosave', () => {
       )
     })
 
+    it('a save started by the page closing gets one try, not an hour of retries', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
+      const { result, unmount } = renderHook(() =>
+        useEmailAutosave([makeEmail(1)], 'camp', vi.fn()),
+      )
+      unmount()
+      await editAndFlush(result, 'Last words')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60 * 60_000)
+      })
+      expect(updateEmailDbMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('a request that never answers does not block the next save', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      updateEmailDbMock.mockImplementationOnce(() => new Promise(() => {}))
+      const emails = [makeEmail(1)]
+      const { result } = renderHook(() => useEmailAutosave(emails, 'camp', vi.fn()))
+
+      await editAndFlush(result, 'Hangs')
+      await editAndFlush(result, 'New')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25_000)
+      })
+      expect(updateEmailDbMock.mock.lastCall?.[2].subject).toBe('New')
+      expect(result.current.isSaving).toBe(false)
+      expect(result.current.saveError).toBeNull()
+    })
+
     it('drops the error when the sequence is replaced while a retry waits', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
