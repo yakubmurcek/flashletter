@@ -10,7 +10,13 @@ import {
   generateEmailsRateLimit,
   getRateLimitHeaders,
 } from '@/lib/utils/rate-limit'
-import { generateStructured, extractRateLimitInfo, isRateLimitError } from '@/lib/ai'
+import {
+  AI_UNAVAILABLE_MESSAGE,
+  extractRateLimitInfo,
+  generateStructured,
+  isAiUnavailableError,
+  isRateLimitError,
+} from '@/lib/ai'
 import { getClientIp } from '@/lib/utils/get-client-ip'
 import { checkCampaignAllowed, checkEmailCount, getPlan } from '@/lib/billing/limits'
 import { buildFirstEmailInstructions, buildRemainingEmailsInstructions } from '../prompts'
@@ -40,7 +46,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: 'Invalid request format', details: error.errors },
+        { error: 'Invalid request format', details: error.issues },
         { status: 400 },
       )
     }
@@ -216,12 +222,13 @@ export async function POST(req: NextRequest) {
         // appending them after a gap would shift every email a day early.
         // Whatever is missing is reported through the short warning.
         const rest: Email[] = []
-        for (let b = 0; b < settled.length; b++) {
-          const result = settled[b]
+        for (const [b, result] of settled.entries()) {
+          const range = ranges[b]
+          if (!range) break
           if (result.status === 'rejected') {
             Sentry.captureException(result.reason, {
               tags: { error_type: 'generate_batch', api_route: '/api/generate-emails/stream' },
-              extra: { from: ranges[b].from, to: ranges[b].to },
+              extra: { from: range.from, to: range.to },
             })
             // Nothing after Day 1 came back: fail like before.
             if (rest.length === 0) throw result.reason
@@ -238,7 +245,7 @@ export async function POST(req: NextRequest) {
               content: fixEmailLinks(raw.content || '', landingUrl),
             })
           }
-          if (result.value.length < ranges[b].to - ranges[b].from + 1) break
+          if (result.value.length < range.to - range.from + 1) break
         }
 
         const shortWarning =
@@ -304,6 +311,13 @@ export async function POST(req: NextRequest) {
               api_route: '/api/generate-emails/stream',
             },
             extra: { rateLimitInfo: extractRateLimitInfo(error) },
+          })
+        } else if (isAiUnavailableError(error)) {
+          // The SDK's message is an HTTP status and raw JSON; the user needs to know what to do.
+          message = AI_UNAVAILABLE_MESSAGE
+          Sentry.captureException(error, {
+            level: 'warning',
+            tags: { error_type: 'ai_unavailable', api_route: '/api/generate-emails/stream' },
           })
         } else if (error instanceof Error) {
           message = error.message

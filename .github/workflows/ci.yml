@@ -3,7 +3,11 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, dev]
+    branches: [main]
+  # Nightly on main: a main that turns red with nothing merged (a clock, an outside service, an
+  # expired key) shows the next morning, and Beacon's merge gate pauses until it is green again.
+  schedule:
+    - cron: '17 3 * * *'
 
 # Least-privilege token: this workflow only reads code and runs local tooling.
 permissions:
@@ -11,26 +15,26 @@ permissions:
 
 # Cancel in-progress runs when a new commit lands on the same branch/PR.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }} # the nightly run and a merge to main never cancel each other
   cancel-in-progress: true
 
 jobs:
   check:
-    # Display name is what shows up as the GitHub check context. Branch
-    # protection on main and dev requires exactly this string.
+    # Display name is what shows up as the GitHub check context. The
+    # ruleset on main requires exactly this string.
     name: format · lint · typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # pnpm version comes from package.json#packageManager — single source of
       # truth for CI and local.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # Node version comes from .nvmrc — same idea.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -46,14 +50,27 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Dead code: unused files, exports, types and dependencies (config and reasons for every
+      # exception in knip.jsonc). Any new finding fails the job.
+      - name: Unused code
+        run: pnpm knip
+
       - name: Typecheck
         run: pnpm tsc --noEmit
+
+      # Copy-paste: fails when duplicated code exceeds the threshold in .jscpd.json
+      # (today's value). Lower the threshold when duplication goes down, never raise it.
+      # Runs even when an earlier step failed, so one run reports every problem.
+      - name: Duplicate code
+        if: ${{ !cancelled() }}
+        run: pnpm dupes
 
       # Tests still run inside this job — a failure here fails the whole job
       # and blocks the merge via branch protection. The display name above
       # omits "· test" only to keep the check label short; tests still gate.
+      # Coverage is printed, not enforced yet.
       - name: Test
-        run: pnpm test
+        run: pnpm test:coverage
 
   database:
     # Builds an empty database from supabase/migrations + the fake seed data and
@@ -64,11 +81,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -82,6 +99,9 @@ jobs:
       - name: Schema file matches the migrations
         run: pnpm db:check
 
+      - name: Two signups at the same moment both join the waitlist
+        run: pnpm db:test
+
   e2e:
     # The main user flows in a real browser (desktop and phone), against a
     # production build and the local database with fake users. A dead button
@@ -92,11 +112,11 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -117,13 +137,22 @@ jobs:
           # Not available to PRs from forks, where that one test is skipped.
           STRIPE_SECRET_KEY_TEST: ${{ secrets.STRIPE_SECRET_KEY_TEST }}
 
+      # The same build, restarted with a Stripe key Stripe refuses: Upgrade must say
+      # payments are down and the rest of the app must keep working.
+      - name: Stripe outage
+        run: pnpm exec playwright test e2e/outage-stripe.spec.ts
+        env:
+          E2E_STRIPE_OUTAGE: '1'
+          E2E_SERVER: pnpm start --port 3417
+          STRIPE_SECRET_KEY_TEST: sk_test_invalid-e2e-outage # gitleaks:allow (not a key: Stripe must refuse it)
+
       # The e2e run just built the app with fake server secrets in their real formats set.
       - name: No server secrets in the browser bundle
         run: scripts/check-client-bundle.sh
 
       - name: Traces of failed tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces
           path: test-results/

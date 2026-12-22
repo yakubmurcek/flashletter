@@ -70,7 +70,8 @@ Put the printed `API_URL` and `PUBLISHABLE_KEY` into `.env.local` as `NEXT_PUBLI
 **Changing the database:** add a migration (`pnpm exec supabase migration new <what>`, or edit the local
 database and run `pnpm exec supabase db diff -f <what>`), run `pnpm db:reset`, then `pnpm db:schema` to
 refresh `supabase/schemas/public.sql`, the whole schema in one readable file. CI rebuilds the database
-from the migrations and fails when that file disagrees. Every migration must keep the running app
+from the migrations and fails when that file disagrees, then runs `pnpm db:test` (two waitlist signups at
+the same moment must both be kept). Every migration must keep the running app
 working (add a column, ship the code that uses it, drop the old one later), because a deploy can be
 rolled back but a migration cannot.
 
@@ -314,6 +315,16 @@ build and the local database (`pnpm db:start` first). Claude is replaced by a lo
 (`e2e/fake-claude.mjs`), so the tests cost nothing and never depend on the real model. The upgrade
 flow runs when `STRIPE_SECRET_KEY_TEST` holds a Stripe test-mode key and stops at Stripe's checkout page.
 
+Outage tests (`e2e/outage-*.spec.ts`) switch one service off on purpose and check the user sees a plain
+message and keeps their work: Claude erroring or not answering (the fake fails only requests carrying the
+test's marker, so parallel tests are unaffected), and Stripe refusing the key. The Stripe one needs its
+own server run, so it runs only with `E2E_STRIPE_OUTAGE=1` and an invalid `STRIPE_SECRET_KEY_TEST`
+(the CI e2e job's "Stripe outage" step).
+
+`e2e/ownership.spec.ts` is the ID-swap test: one fake user asks for the other's campaign by its id,
+through the API routes and straight at the database with their own token, reading and writing. A
+dropped ownership check in a route or a loosened row-level security policy turns it red.
+
 ## Development
 
 ### Build for production
@@ -343,13 +354,40 @@ Two linters, both blocking in CI (`format · lint · typecheck`):
   Biome's own version of the rule missed un-awaited Supabase queries (tested on Biome 2.6.6).
   Ends with `.catch(...)` or is marked `void` when the called function reports its own errors.
 
-### Quality baseline (2026-11-25)
+Types (`pnpm tsc --noEmit`, the `typecheck` step) run `strict` plus `noUncheckedIndexedAccess`,
+`noImplicitOverride` and `noFallthroughCasesInSwitch`: a list or map read may be `undefined` and
+must be handled (a fallback, a guard, or in tests `at()` from `test/_helpers/at.ts`), not silenced
+with `!`.
 
-Biome found older code breaking 17 rules in 63 file entries. Those files are listed per rule in
-`biome.json` `overrides`, so the rule is off only there and on for every other and every new file.
-Fixing a file means deleting it from its list; the lists only shrink. The biggest:
-`noNonNullAssertion` 17 files, `noExplicitAny` 10, `useButtonType` 6, `useExhaustiveDependencies` 5,
-`noArrayIndexKey` 5.
+### Unused code
+
+```bash
+pnpm knip
+```
+
+knip finds unused files, exports, types and dependencies. It runs in CI's `format · lint · typecheck`
+job and fails on any finding (2026-11-27: zero). An export kept on purpose goes into `knip.jsonc`
+with a comment saying why; today that is only the vendored shadcn kit in `components/ui/`.
+
+### Copy-paste and test coverage
+
+```bash
+pnpm dupes          # jscpd: duplicated code in app/, components/, lib/, middleware.ts
+pnpm test:coverage  # Vitest with v8 coverage, prints a summary
+```
+
+Both run in CI's `format · lint · typecheck` job. `pnpm dupes` fails when duplication goes over the
+`threshold` in `.jscpd.json`, set to the value on 2026-11-27 after the knip cleanup and one shared Redis client (2.23%, 36 clones). When duplication
+drops, lower the threshold; never raise it. The threshold is a share of all lines, so deleting
+unduplicated code can also push it over: then remove a clone or two in the same PR. Coverage is reported, not enforced (2026-11-27: 53.7% of
+lines, 80.4% of branches).
+
+### Quality baseline
+
+No file is exempt from a Biome rule: `biome.json` has no `overrides`, and
+`test/lint-baseline.test.ts` fails if one comes back. The 63 file entries across 17 rules found on
+2026-11-25 were all fixed by 2026-11-28. Where a rule truly must not apply to one line, that line gets
+an inline `// biome-ignore <rule>: <reason>` instead.
 
 ## Troubleshooting
 
@@ -396,3 +434,9 @@ MIT
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
+
+## How we ship
+
+Every change is a short branch and one pull request into `main` (squash merge, branch deleted). The ruleset on `main` requires the checks to pass on an up-to-date branch: `format · lint · typecheck`, `database · migrations match schema`, `e2e · main flows`, `PR title` (`type(scope): summary`), `PR size` (400 changed lines, lockfiles and generated files left out; the `big-ok` label for an exception) and `gitleaks`. Merging to `main` deploys to production by itself; every PR gets its own preview deploy to try it on.
+
+Roll back: Vercel's Instant Rollback to the previous deployment, then promote again once fixed (or later deploys never go live), then a PR reverting the squash commit.

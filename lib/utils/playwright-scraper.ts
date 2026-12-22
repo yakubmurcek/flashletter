@@ -169,7 +169,7 @@ export async function scrapeWithPlaywright(
       }
     }
 
-    if (!response || !response.ok()) {
+    if (!response?.ok()) {
       throw new Error(`Failed to load page: ${response?.status()} ${response?.statusText()}`)
     }
 
@@ -300,73 +300,6 @@ export function shouldUseDynamicScraping(url: string, initialHtml: string): bool
   const isKnownSPA = spaDomains.some((domain) => url.includes(domain))
 
   return hasMinimalContent || hasDynamicIndicators || isKnownSPA
-}
-
-/**
- * Scrape with fallback strategy
- * Try static scraping first, fall back to Playwright if needed
- * @param url URL to scrape
- * @param staticHtml HTML from static fetch
- * @param options Playwright options
- * @returns Scraped content
- */
-export async function scrapeWithFallback(
-  url: string,
-  staticHtml: string,
-  options: {
-    forceDynamic?: boolean
-    timeout?: number
-    waitFor?: 'load' | 'domcontentloaded' | 'networkidle'
-  } = {},
-): Promise<PlaywrightScrapeResult> {
-  const { forceDynamic = false, ...playwrightOptions } = options
-
-  // If forced to use dynamic scraping, skip static analysis
-  if (forceDynamic) {
-    return await scrapeWithPlaywright(url, playwrightOptions)
-  }
-
-  // Check if dynamic scraping is recommended
-  if (shouldUseDynamicScraping(url, staticHtml)) {
-    console.log(`Using dynamic scraping for ${url} (detected SPA or minimal content)`)
-    return await scrapeWithPlaywright(url, playwrightOptions)
-  }
-
-  // For static content, we should use the static scraper instead
-  // This function is specifically for dynamic scraping
-  throw new Error('Static scraping should be used for this URL')
-}
-
-/**
- * Get browser info for debugging
- */
-export async function getBrowserInfo(): Promise<{
-  userAgent: string
-  viewport: { width: number; height: number }
-  chromiumVersion: string
-}> {
-  let browser: Browser | null = null
-
-  try {
-    const launchOptions = await getLaunchOptions()
-    browser = await playwrightChromium.launch(launchOptions)
-
-    const page = await browser.newPage()
-    const userAgent = await page.evaluate(() => navigator.userAgent)
-    const viewport = page.viewportSize() || { width: 1280, height: 720 }
-
-    await page.close()
-
-    return {
-      userAgent,
-      viewport,
-      chromiumVersion: chromium ? '141.0.0' : 'system', // @sparticuz/chromium version or system
-    }
-  } finally {
-    if (browser) {
-      await browser.close().catch(() => {})
-    }
-  }
 }
 
 /**

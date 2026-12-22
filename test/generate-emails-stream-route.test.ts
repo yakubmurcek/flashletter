@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { must } from './_helpers/must'
 import Anthropic from '@anthropic-ai/sdk'
 
 const captureExceptionMock = vi.fn()
@@ -14,9 +15,12 @@ vi.mock('@sentry/nextjs', () => ({
 }))
 
 const generateStructuredMock = vi.fn()
-vi.mock('@/lib/ai', async () => {
+vi.mock('@/lib/ai', async (importOriginal) => {
   const { default: SDK } = await import('@anthropic-ai/sdk')
+  const actual = await importOriginal<typeof import('@/lib/ai')>()
   return {
+    AI_UNAVAILABLE_MESSAGE: actual.AI_UNAVAILABLE_MESSAGE,
+    isAiUnavailableError: actual.isAiUnavailableError,
     generateStructured: (...args: unknown[]) => generateStructuredMock(...args),
     isRateLimitError: (error: unknown) => error instanceof SDK.RateLimitError,
     extractRateLimitInfo: () => ({ limit: 50, remaining: 0, resetTime: '2026-10-07T12:00:00Z' }),
@@ -71,6 +75,7 @@ vi.mock('@/app/api/generate-emails/prompts', () => ({
 // Import after all vi.mock calls
 import { POST } from '@/app/api/generate-emails/stream/route'
 import { aiEmailsResponseSchema } from '@/lib'
+import { at } from './_helpers/at'
 
 interface StreamEvent {
   type: 'start' | 'email' | 'complete' | 'error'
@@ -90,8 +95,7 @@ async function readStreamEvents(response: Response): Promise<StreamEvent[]> {
     const { value, done } = await reader.read()
     if (done) break
     buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf('\n')) !== -1) {
+    for (let idx = buffer.indexOf('\n'); idx !== -1; idx = buffer.indexOf('\n')) {
       const line = buffer.slice(0, idx).trim()
       buffer = buffer.slice(idx + 1)
       if (line) events.push(JSON.parse(line))
@@ -305,6 +309,28 @@ describe('POST /api/generate-emails/stream', () => {
     )
   })
 
+  it('says in plain words that Claude is down, without the raw API error', async () => {
+    const error = Anthropic.APIError.generate(
+      500,
+      { type: 'error', error: { type: 'api_error', message: 'Internal server error' } },
+      undefined,
+      new Headers(),
+    )
+    generateStructuredMock.mockRejectedValue(error)
+
+    const events = await readStreamEvents(await POST(buildRequest(validRequestBody) as never))
+    const errorEvent = events.find((e) => e.type === 'error')
+
+    expect(errorEvent?.message).toMatch(/^The AI writer is not reachable right now\./)
+    expect(errorEvent?.message).not.toContain('api_error')
+    expect(captureExceptionMock).toHaveBeenCalledWith(
+      error,
+      expect.objectContaining({
+        tags: { error_type: 'ai_unavailable', api_route: '/api/generate-emails/stream' },
+      }),
+    )
+  })
+
   it('emits Day 1 before failing when phase 2 fails', async () => {
     generateStructuredMock
       .mockResolvedValueOnce({ emails: [{ day: 1, subject: 'S1', preview: 'P1', content: 'C1' }] })
@@ -314,8 +340,8 @@ describe('POST /api/generate-emails/stream', () => {
     const events = await readStreamEvents(response)
 
     expect(events.map((e) => e.type)).toEqual(['start', 'email', 'error'])
-    expect(events[1].email?.day).toBe(1)
-    expect(events[2].message).toBe('AI response was cut off before it finished')
+    expect(events[1]?.email?.day).toBe(1)
+    expect(events[2]?.message).toBe('AI response was cut off before it finished')
   })
 
   it('generates Day 1 first, then the remaining days, with the email schema', async () => {
@@ -334,12 +360,12 @@ describe('POST /api/generate-emails/stream', () => {
           schema: unknown
         },
     )
-    expect(first.system).toBe('First email instructions')
-    expect(first.schema).toBe(aiEmailsResponseSchema)
-    expect(first.messages).toEqual([{ role: 'user', content: 'Generate Day 1 only.' }])
-    expect(second.system).toBe('Remaining emails instructions')
-    expect(second.schema).toBe(aiEmailsResponseSchema)
-    expect(second.messages).toEqual([{ role: 'user', content: 'Generate Days 2 through 2.' }])
+    expect(first?.system).toBe('First email instructions')
+    expect(first?.schema).toBe(aiEmailsResponseSchema)
+    expect(first?.messages).toEqual([{ role: 'user', content: 'Generate Day 1 only.' }])
+    expect(second?.system).toBe('Remaining emails instructions')
+    expect(second?.schema).toBe(aiEmailsResponseSchema)
+    expect(second?.messages).toEqual([{ role: 'user', content: 'Generate Days 2 through 2.' }])
   })
 
   it('numbers phase 2 days by position and caps them at config.days', async () => {
@@ -384,7 +410,7 @@ describe('POST /api/generate-emails/stream', () => {
     )
     const events = await readStreamEvents(response)
 
-    expect(generateStructuredMock.mock.calls[2][0].messages).toEqual([
+    expect(generateStructuredMock.mock.calls[2]?.[0].messages).toEqual([
       { role: 'user', content: 'Generate Days 3 through 4.' },
     ])
     expect(events.filter((e) => e.type === 'email').map((e) => e.email?.day)).toEqual([1, 2, 3, 4])
@@ -414,7 +440,7 @@ describe('POST /api/generate-emails/stream', () => {
   it('writes a 30-email sequence in parallel batches', async () => {
     const email = (d: number) => ({ day: d, subject: `S${d}`, preview: `P${d}`, content: `C${d}` })
     generateStructuredMock.mockImplementation(async ({ messages }) => {
-      const m = /Days? (\d+)(?: through (\d+))?/.exec(messages[0].content)!
+      const m = must(/Days? (\d+)(?: through (\d+))?/.exec(messages[0].content))
       const from = Number(m[1])
       const to = Number(m[2] ?? m[1])
       return { emails: Array.from({ length: to - from + 1 }, (_, i) => email(from + i)) }
@@ -442,7 +468,7 @@ describe('POST /api/generate-emails/stream', () => {
   it('keeps the finished batches when a later one fails', async () => {
     const email = (d: number) => ({ day: d, subject: `S${d}`, preview: `P${d}`, content: `C${d}` })
     generateStructuredMock.mockImplementation(async ({ messages }) => {
-      const m = /Days? (\d+)(?: through (\d+))?/.exec(messages[0].content)!
+      const m = must(/Days? (\d+)(?: through (\d+))?/.exec(messages[0].content))
       const from = Number(m[1])
       const to = Number(m[2] ?? m[1])
       if (from === 12) throw new Error('Overloaded')
@@ -467,7 +493,7 @@ describe('POST /api/generate-emails/stream', () => {
   it('does not shift later days when an earlier batch stays short', async () => {
     const email = (d: number) => ({ day: d, subject: `S${d}`, preview: `P${d}`, content: `C${d}` })
     generateStructuredMock.mockImplementation(async ({ messages }) => {
-      const m = /Days? (\d+)(?: through (\d+))?/.exec(messages[0].content)!
+      const m = must(/Days? (\d+)(?: through (\d+))?/.exec(messages[0].content))
       const from = Number(m[1])
       const to = Number(m[2] ?? m[1])
       // Days 2..11 never include Day 11, even when asked again.
@@ -569,7 +595,7 @@ describe('POST /api/generate-emails/stream', () => {
     const events = await readStreamEvents(await POST(withCampaign(3)))
 
     expect(events.map((e) => e.type)).toEqual(['start', 'email', 'error'])
-    expect(events[1].email?.uuid).toBe(uuidForDay(1))
+    expect(at(events, 1).email?.uuid).toBe(uuidForDay(1))
     expect(upsertEmailsMock).toHaveBeenCalledTimes(1)
     // The database now matches the screen: the new Day 1 and nothing else.
     expect(deleteEmailsAfterDayMock).toHaveBeenCalledWith(VALID_CAMPAIGN_ID, 1)
@@ -595,7 +621,7 @@ describe('POST /api/generate-emails/stream', () => {
     const events = await readStreamEvents(await POST(withCampaign(3)))
 
     expect(events.map((e) => e.type)).toEqual(['start', 'email', 'error'])
-    expect(events[1].email?.uuid).toBeNull()
+    expect(at(events, 1).email?.uuid).toBeNull()
     expect(deleteEmailsAfterDayMock).not.toHaveBeenCalled()
     errSpy.mockRestore()
   })
@@ -610,7 +636,7 @@ describe('POST /api/generate-emails/stream', () => {
     const events = await readStreamEvents(await POST(withCampaign()))
     const completeEvent = events.find((e) => e.type === 'complete')
 
-    expect(upsertEmailsMock.mock.calls[1][1].map((e: { day: number }) => e.day)).toEqual([1, 2])
+    expect(at(upsertEmailsMock.mock.calls, 1)[1].map((e: { day: number }) => e.day)).toEqual([1, 2])
     expect(completeEvent?.emails?.map((e) => e.uuid)).toEqual([uuidForDay(1), uuidForDay(2)])
     expect(completeEvent?.warning).toBeUndefined()
     errSpy.mockRestore()
@@ -650,7 +676,7 @@ describe('POST /api/generate-emails/stream', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await POST(withCampaign(3))
-    const reader = response.body!.getReader()
+    const reader = must(response.body).getReader()
     await reader.read() // start
     await reader.cancel()
     finishDay1({ emails: [{ day: 1, subject: 'S1', preview: 'P1', content: 'C1' }] })
@@ -667,22 +693,25 @@ describe('POST /api/generate-emails/stream', () => {
   const cancelAfterDay1 = async (
     finishRest: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => void,
   ) => {
-    let settleRest: { resolve: (v: unknown) => void; reject: (e: unknown) => void } | null = null
+    const settleRest: {
+      current?: { resolve: (v: unknown) => void; reject: (e: unknown) => void }
+    } = {}
     generateStructuredMock
       .mockResolvedValueOnce({ emails: [{ day: 1, subject: 'S1', preview: 'P1', content: 'C1' }] })
       .mockReturnValueOnce(
         new Promise((resolve, reject) => {
-          settleRest = { resolve, reject }
+          settleRest.current = { resolve, reject }
         }),
       )
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await POST(withCampaign(3))
-    const reader = response.body!.getReader()
+    const reader = must(response.body).getReader()
     await reader.read() // start
     await reader.read() // Day 1
     await reader.cancel()
-    finishRest(settleRest!.resolve, settleRest!.reject)
+    const { resolve, reject } = must(settleRest.current, 'the pending Days 2..N call')
+    finishRest(resolve, reject)
     await new Promise((resolve) => setTimeout(resolve, 10))
     errSpy.mockRestore()
   }
@@ -698,7 +727,7 @@ describe('POST /api/generate-emails/stream', () => {
     )
 
     expect(upsertEmailsMock).toHaveBeenCalledTimes(2)
-    expect(upsertEmailsMock.mock.calls[1][1].map((e: { day: number }) => e.day)).toEqual([2, 3])
+    expect(at(upsertEmailsMock.mock.calls, 1)[1].map((e: { day: number }) => e.day)).toEqual([2, 3])
     expect(deleteEmailsAfterDayMock).toHaveBeenCalledWith(VALID_CAMPAIGN_ID, 3)
   })
 

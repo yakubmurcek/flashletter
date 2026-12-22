@@ -104,14 +104,14 @@ Used by the JSON-LD block in the root layout. Defaults to
 
 The schema and RLS policies live in this repo: `supabase/migrations/` (one file per change, in order)
 and `supabase/schemas/public.sql` (the whole schema, generated). See the README "Start the local
-database". Live already has every migration up to `20261125133200_sync_live_drift.sql`, which records
+database". Live already has every migration up to `20261222180000_waitlist_admin_list_no_anon.sql`. `20261125133200_sync_live_drift.sql` records
 what had been changed in the dashboard or the SQL editor before 2026-11-25.
 
 Until CI applies migrations to live, a new migration is applied to live by hand before the code
 that needs it deploys, and recorded with `supabase migration repair --status applied <version>`.
-Exception: a migration that takes a permission away from the anon key goes live after the code
-that stops using it (e.g. `20261125180000_waitlist_unsubscribe_service_role_only.sql`: set
-`SUPABASE_SERVICE_ROLE_KEY`, deploy, then apply), or the old code fails in between.
+Exception: a migration that takes a permission away from the anon key normally goes live after the
+code that stops using it, or the old code fails in between. The two waitlist revokes of 2026-12-22
+went live first on purpose, to close the hole at once.
 
 ## What to verify after each deploy
 

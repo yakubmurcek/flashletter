@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
+import { must } from './_helpers/must'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
@@ -38,6 +39,7 @@ vi.mock('@/components/campaign/scrape-progress-overlay', () => ({
 }))
 
 import CreatePage from '@/app/create/page'
+import { at } from './_helpers/at'
 
 function ndjson(lines: unknown[], status = 200): Response {
   return new Response(`${lines.map((l) => JSON.stringify(l)).join('\n')}\n`, {
@@ -51,7 +53,7 @@ const submitButton = () => screen.getByRole('button') as HTMLButtonElement
 
 async function submit(url: string) {
   fireEvent.change(urlInput(), { target: { value: url } })
-  fireEvent.submit(urlInput().closest('form')!)
+  fireEvent.submit(must(urlInput().closest('form')))
 }
 
 async function expectRetryWorks(fetchMock: MockInstance<typeof fetch>) {
@@ -61,7 +63,7 @@ async function expectRetryWorks(fetchMock: MockInstance<typeof fetch>) {
   fetchMock.mockResolvedValue(ndjson([{ type: 'error', message: 'still down' }]))
   await submit('https://second.example.com')
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-  const body = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))
+  const body = JSON.parse(String((at(fetchMock.mock.calls, 1)[1] as RequestInit).body))
   expect(body.url).toBe('https://second.example.com')
   await waitFor(() => expect(submitButton().disabled).toBe(false))
 }

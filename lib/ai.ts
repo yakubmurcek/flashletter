@@ -1,8 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 // .mjs path on purpose: Vite/Vitest mis-resolves the bare subpath through the SDK's exports map.
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema.mjs'
-import type { z } from 'zod'
-import { zodToJsonSchema } from 'zod-to-json-schema'
+import { z } from 'zod'
 
 /**
  * Single entry point for every Claude call in the app. Routes never build
@@ -13,12 +12,20 @@ export const CLAUDE_MODEL = 'claude-sonnet-5-5'
 
 let client: Anthropic | null = null
 
+// How long to wait for Claude to start answering (response headers), per attempt; a
+// long stream is not cut off once it has started. Four attempts of one call stay inside
+// a route's 300 s limit, so a call Claude never answers ends in a message, not a spinner.
+const DEFAULT_TIMEOUT_MS = 45_000
+
 function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('Missing ANTHROPIC_API_KEY environment variable')
   }
   // The SDK retries 408/409/429/5xx and connection errors with backoff itself.
-  client ??= new Anthropic({ maxRetries: 3 })
+  client ??= new Anthropic({
+    maxRetries: 3,
+    timeout: Number(process.env.ANTHROPIC_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS,
+  })
   return client
 }
 
@@ -38,8 +45,13 @@ const jsonSchemaCache = new WeakMap<z.ZodTypeAny, Record<string, unknown>>()
 function toOutputSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   let cached = jsonSchemaCache.get(schema)
   if (!cached) {
-    const raw = zodToJsonSchema(schema, { $refStrategy: 'none', target: 'jsonSchema7' })
-    delete (raw as Record<string, unknown>).$schema
+    // io: 'input' describes what Claude must send, i.e. what schema.parse() accepts.
+    const raw: Record<string, unknown> = z.toJSONSchema(schema, {
+      target: 'draft-7',
+      io: 'input',
+      reused: 'inline',
+    })
+    delete raw.$schema
     // Moves constraints structured outputs can't enforce (minLength, minItems>1,
     // ...) into descriptions; the zod parse below still enforces them.
     cached = transformJSONSchema(raw)
@@ -127,4 +139,27 @@ export function extractRateLimitInfo(error: unknown): {
 
 export function isRateLimitError(error: unknown): boolean {
   return error instanceof Anthropic.RateLimitError
+}
+
+/** What a user sees when Claude is down; nothing they set up is lost. */
+export const AI_UNAVAILABLE_MESSAGE =
+  'The AI writer is not reachable right now. Your page and settings are saved, so try again in a few minutes.'
+
+// What an `error` event inside a started answer says when Claude itself is failing.
+const STREAM_OUTAGE_TYPES = new Set(['overloaded_error', 'api_error', 'timeout_error'])
+
+/**
+ * Claude could not be reached or failed on its side (5xx, overloaded, timeout,
+ * connection, or our key refused), after the SDK's own retries. An answer can also
+ * fail after it started: then the SDK reports an error event without a status, or,
+ * when the connection drops, a plain AnthropicError around fetch's TypeError.
+ */
+export function isAiUnavailableError(error: unknown): boolean {
+  if (error instanceof Anthropic.APIConnectionError) return true
+  if (!(error instanceof Anthropic.APIError)) {
+    return error instanceof Anthropic.AnthropicError && error.cause instanceof TypeError
+  }
+  if (error.status === undefined) return STREAM_OUTAGE_TYPES.has(error.type ?? '')
+  const status = error.status
+  return status >= 500 || status === 401 || status === 403
 }

@@ -5,8 +5,8 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 const redisStore = new Map<string, unknown>()
 const zsets = new Map<string, Map<string, number>>()
 let redisAvailable = true
-vi.mock('@/lib/utils/rate-limit', () => ({
-  getRedis: () =>
+vi.mock('@/lib/utils/redis-client', () => ({
+  getRedisClient: () =>
     redisAvailable
       ? {
           get: async (key: string) => redisStore.get(key) ?? null,
@@ -91,7 +91,9 @@ function campaignsTable(rows: Row[]) {
           return chain
         },
         lte: async (_col: string, value: string) => {
-          const data = rows.filter((r) => r.created_at >= filters.gte && r.created_at <= value)
+          const data = rows.filter(
+            (r) => r.created_at >= (filters.gte ?? '') && r.created_at <= value,
+          )
           return { data, count: data.length }
         },
         single: async () => ({ data: rows.find((r) => r.id === filters.id) ?? null }),

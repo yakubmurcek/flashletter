@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { expect, type APIRequestContext, test } from '@playwright/test'
 import { fakeSecret } from '../playwright.config'
+import { LOCAL_ANON_KEY, LOCAL_SERVICE_ROLE_KEY, LOCAL_SUPABASE_URL } from './local-supabase'
 
 // Same secret the e2e build runs with (playwright.config.ts), same format as
 // lib/utils/unsubscribe-token.ts: the link a real waitlist email carries.
@@ -8,19 +9,15 @@ const SECRET = fakeSecret('unsubscribe-')
 const sign = (email: string) =>
   `${Buffer.from(email).toString('base64url')}.${createHmac('sha256', SECRET).update(email).digest('base64url')}`
 
-const REST = 'http://127.0.0.1:54321/rest/v1'
-// Supabase's public demo keys, the same on every local stack; used here only to
-// check the outcome and to try the database directly the way an attacker could.
-const ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0' // gitleaks:allow (public local demo key)
-const SERVICE_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU' // gitleaks:allow (public local demo key)
+// The database's own API, to check the outcome and to try it directly the way an attacker could.
+const REST = `${LOCAL_SUPABASE_URL}/rest/v1`
+const as = (key: string) => ({ apikey: key, Authorization: `Bearer ${key}` })
 
 async function isOnWaitlist(request: APIRequestContext, email: string) {
   const res = await request.get(
     `${REST}/waitlist?select=id&email=eq.${encodeURIComponent(email)}`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: as(LOCAL_SERVICE_ROLE_KEY),
     },
   )
   expect(res.ok()).toBe(true)
@@ -29,14 +26,9 @@ async function isOnWaitlist(request: APIRequestContext, email: string) {
 
 async function joinWaitlist(request: APIRequestContext): Promise<string> {
   const email = `e2e-waitlist-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
-  // Retried: two signups at the same moment can collide on the waitlist order
-  // (assign_waitlist_order takes MAX + 1), which drops one of them. That race is
-  // a known separate bug, not what these tests are about.
-  await expect(async () => {
-    const res = await request.post('/api/waitlist', { data: { email, privacyConsent: true } })
-    expect(res.ok()).toBe(true)
-    expect(await isOnWaitlist(request, email)).toBe(true)
-  }).toPass({ timeout: 10_000 })
+  const res = await request.post('/api/waitlist', { data: { email, privacyConsent: true } })
+  expect(res.ok()).toBe(true)
+  expect(await isOnWaitlist(request, email)).toBe(true)
   return email
 }
 
@@ -55,7 +47,7 @@ test('typing someone else’s email never removes them from the waitlist', async
   const viaRoute = await request.post('/api/waitlist/unsubscribe', { data: { email } })
   expect(viaRoute.status()).toBe(400)
   const viaDatabase = await request.post(`${REST}/rpc/waitlist_unsubscribe`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` },
+    headers: as(LOCAL_ANON_KEY),
     data: { p_email: email },
   })
   // Permission denied for the anon role, not a typo'd URL.
@@ -71,4 +63,13 @@ test('the link from a waitlist email removes the subscriber', async ({ page, req
   await expect(page.getByText('successfully removed from our waitlist')).toBeVisible()
 
   expect(await isOnWaitlist(request, email)).toBe(false)
+})
+
+test('a signed-out visitor may not call the waitlist admin list', async ({ request }) => {
+  const res = await request.post(`${REST}/rpc/waitlist_admin_list`, {
+    headers: as(LOCAL_ANON_KEY),
+    data: {},
+  })
+  expect([401, 403]).toContain(res.status())
+  expect(await res.text()).toContain('permission denied for function waitlist_admin_list')
 })
