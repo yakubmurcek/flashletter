@@ -36,11 +36,11 @@ const isRefusedWrite = (error: unknown) => {
 
 type SaveError = { message: string; final: boolean; uuid: Email['uuid'] }
 
-const saveErrorMessage = (error: unknown, day: number) => {
+const saveErrorMessage = (error: unknown, day: number, retries: boolean) => {
   if (isUnsavedEmail(error)) {
     return 'This email was not saved, so your edits to it are not kept. Copy anything you need, then generate the sequence again.'
   }
-  if (isRefusedWrite(error)) {
+  if (!retries) {
     return `Your last edit to Day ${day} could not be saved. Copy your text, then reload the page and paste it back in.`
   }
   return 'Your last edit is not saved yet. Stay on this page: it keeps trying and saves by itself as soon as our database answers.'
@@ -51,6 +51,16 @@ const saveErrorMessage = (error: unknown, day: number) => {
 const RETRY_FIRST_MS = 2_000
 const RETRY_MAX_MS = 30_000
 const retryDelay = (attempt: number) => Math.min(RETRY_FIRST_MS * 2 ** attempt, RETRY_MAX_MS)
+
+// A request that never answers counts as failed, so the next write gets its turn.
+const REQUEST_TIMEOUT_MS = 20_000
+const answered = <T>(request: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('The database did not answer')), REQUEST_TIMEOUT_MS)
+  })
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timer))
+}
 
 /**
  * Per-email autosave with versioning that captures *pauses*, not keystrokes.
@@ -91,6 +101,14 @@ export function useEmailAutosave(
   // before that keeps the text it started with (the emails ref now holds other
   // text) and does not retry: it would overwrite what a newer editor saved.
   const visitRef = useRef(0)
+  // The page's own unmount can still start a write after that: it gets one try.
+  const openRef = useRef(true)
+  useEffect(() => {
+    openRef.current = true
+    return () => {
+      openRef.current = false
+    }
+  }, [])
   // Writes started but not finished. `isSaving` covers these and the ones
   // still waiting out the debounce, so the UI never says "Saved" early.
   const inFlightRef = useRef(0)
@@ -167,7 +185,7 @@ export function useEmailAutosave(
       const isCurrentCampaign = () => currentCampaignIdRef.current === currentCampaignId
       const key = emailKey(currentCampaignId, id)
       const visit = visitRef.current
-      const sameVisit = () => visitRef.current === visit
+      const sameVisit = () => visitRef.current === visit && isCurrentCampaign()
       const latestText = () => emailsRef.current.find((e) => e.id === id)
 
       const store = async (textAtStart: Email | undefined) => {
@@ -186,15 +204,17 @@ export function useEmailAutosave(
           // Keep that text in the version history before writing over it; if that
           // fails, this attempt fails and tries again.
           if (failedWritesRef.current.has(key) && currentEmail.uuid) {
-            const stored = await campaignService.getEmail(currentCampaignId, id)
+            const stored = await answered(campaignService.getEmail(currentCampaignId, id))
             if (
               stored &&
               (stored.subject !== currentEmail.subject || stored.content !== currentEmail.content)
             ) {
-              await versionStorageService.saveVersion(currentEmail.uuid, currentEmail.day, {
-                subject: stored.subject,
-                content: stored.content,
-              })
+              await answered(
+                versionStorageService.saveVersion(currentEmail.uuid, currentEmail.day, {
+                  subject: stored.subject,
+                  content: stored.content,
+                }),
+              )
             }
           }
 
@@ -206,10 +226,8 @@ export function useEmailAutosave(
                 snapshot.content !== currentEmail.content)
             ) {
               try {
-                await versionStorageService.saveVersion(
-                  currentEmail.uuid,
-                  currentEmail.day,
-                  snapshot,
+                await answered(
+                  versionStorageService.saveVersion(currentEmail.uuid, currentEmail.day, snapshot),
                 )
               } catch (error) {
                 console.error('Failed to save version:', error)
@@ -222,11 +240,13 @@ export function useEmailAutosave(
             }
           }
 
-          await campaignService.updateEmail(currentCampaignId, id, {
-            subject: currentEmail.subject,
-            content: currentEmail.content,
-            preview: currentEmail.preview,
-          })
+          await answered(
+            campaignService.updateEmail(currentCampaignId, id, {
+              subject: currentEmail.subject,
+              content: currentEmail.content,
+              preview: currentEmail.preview,
+            }),
+          )
           retryCountRef.current.delete(id)
           failedWritesRef.current.delete(key)
           setLastSaved(new Date())
@@ -244,9 +264,10 @@ export function useEmailAutosave(
           console.error('Failed to save email to database:', error)
           failedWritesRef.current.add(key)
           if (isCurrentCampaign()) {
-            const canRetry = !isUnsavedEmail(error) && !isRefusedWrite(error)
+            const canRetry =
+              !isUnsavedEmail(error) && !isRefusedWrite(error) && sameVisit() && openRef.current
             setErrorFor(id, {
-              message: saveErrorMessage(error, currentEmail?.day ?? id),
+              message: saveErrorMessage(error, currentEmail?.day ?? id, canRetry),
               final: !canRetry,
               uuid: currentEmail?.uuid,
             })
@@ -254,7 +275,7 @@ export function useEmailAutosave(
             // edit already queued its own write. A write that can never work (no
             // database row, or one the database refuses) does not retry.
             const attempt = retryCountRef.current.get(id) ?? 0
-            if (canRetry && !saveTimerRef.current.has(id) && sameVisit()) {
+            if (canRetry && !saveTimerRef.current.has(id)) {
               retryCountRef.current.set(id, attempt + 1)
               saveTimerRef.current.set(
                 id,
