@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { must } from './_helpers/must'
 
 const generateStructuredMock = vi.fn()
 
@@ -30,11 +31,11 @@ interface GenerateCall {
 }
 
 function lastCall(): GenerateCall {
-  return generateStructuredMock.mock.calls.at(-1)![0] as GenerateCall
+  return must(generateStructuredMock.mock.calls.at(-1))[0] as GenerateCall
 }
 
 function userInput(): string {
-  return lastCall().messages.find((m) => m.role === 'user')!.content
+  return must(lastCall().messages.find((m) => m.role === 'user')).content
 }
 
 describe('analyzeLandingPage', () => {
@@ -76,7 +77,7 @@ describe('analyzeLandingPage', () => {
     await analyzeLandingPage({ url: 'https://example.com', content: 'c', metadata: {} })
     const { messages } = lastCall()
     expect(messages).toHaveLength(1)
-    expect(messages[0].role).toBe('user')
+    expect(messages[0]?.role).toBe('user')
   })
 
   it('sends URL + title in the user input', async () => {

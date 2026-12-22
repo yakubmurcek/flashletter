@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { must } from './_helpers/must'
 import { render, fireEvent, act } from '@testing-library/react'
 import { useState } from 'react'
 import type { Email } from '@/lib/types'
@@ -13,6 +14,7 @@ vi.mock('next/dynamic', () => ({
 }))
 
 import { EmailPreview } from '@/components/email-preview'
+import { at } from './_helpers/at'
 
 const EMAILS: Email[] = [
   { id: 1, day: 1, subject: 'Day one', preview: '', content: 'Body one' },
@@ -22,10 +24,15 @@ const EMAILS: Email[] = [
 /** Renders the preview the way the editor page does. */
 function EditorHarness({ onSave }: { onSave: (id: number, updates: Partial<Email>) => void }) {
   const [selectedId, setSelectedId] = useState(1)
-  const email = EMAILS.find((e) => e.id === selectedId)!
+  const email = must(EMAILS.find((e) => e.id === selectedId))
   return (
     <>
-      <button onClick={() => setSelectedId(2)}>Open day 2</button>
+      <button
+        type="button"
+        onClick={() => setSelectedId(2)}
+      >
+        Open day 2
+      </button>
       <EmailPreview
         key={email.id}
         email={email}
@@ -44,7 +51,7 @@ describe('EmailPreview autosave', () => {
   it('says Not saved when the last save failed', () => {
     const { getByText, queryByText } = render(
       <EmailPreview
-        email={EMAILS[0]}
+        email={at(EMAILS, 0)}
         onUpdate={() => {}}
         saveFailed
       />,

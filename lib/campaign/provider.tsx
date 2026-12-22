@@ -55,7 +55,7 @@ function extractTitleFromContent(html?: string | null): string | null {
 }
 
 /** "Cal.com | Scheduling Software for…" → "Cal.com": page titles carry SEO tails. */
-export function shortenPageTitle(title: string): string {
+function shortenPageTitle(title: string): string {
   const head = title.split(/\s+[|\u2013\u2014-]\s+|\s*[|:]\s+/)[0]?.trim()
   return head && head.length >= 3 ? head : title.trim()
 }
@@ -164,7 +164,7 @@ export function CampaignProvider({ children }: { children: ReactNode }) {
       setCampaignName(campaign.name ?? derivedName)
       return campaign.id
     },
-    [supabase, campaignService, landingPageData, setCampaignName],
+    [supabase, campaignService, landingPageData],
   )
 
   const loadCampaign = useCallback(
@@ -357,7 +357,7 @@ export function CampaignProvider({ children }: { children: ReactNode }) {
     setLandingPageDataState(null)
     setConfigState(null)
     setGeneratedEmailsState([])
-  }, [debouncedSaveLandingPage, debouncedSaveConfig, setCampaignName])
+  }, [debouncedSaveLandingPage, debouncedSaveConfig])
 
   const dataContextValue = useMemo(
     () => ({
