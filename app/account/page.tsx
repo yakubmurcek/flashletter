@@ -172,7 +172,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         . Questions about billing? Write to{' '}
         <a
           href="mailto:jakub@flashletter.app"
-          className="text-primary hover:underline"
+          className="text-primary underline underline-offset-2"
         >
           jakub@flashletter.app
         </a>

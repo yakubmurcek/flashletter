@@ -1,0 +1,13 @@
+{
+  "canaries": [
+    {
+      "name": "overflowing layout",
+      "check": "Playwright layout",
+      "file": "app/globals.css",
+      "append": "\n/* qk canary */\nmain::after { content: \"\"; display: block; width: 1600px; height: 1px; }\n",
+      "run": "pnpm exec playwright test e2e/layout.spec.ts",
+      "expect": "scrolls sideways|sticks out",
+      "remote": "^e2e · main flows$"
+    }
+  ]
+}

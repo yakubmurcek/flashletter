@@ -1,0 +1,40 @@
+{
+  "checks": [
+    {
+      "concern": "types",
+      "tool": "tsc --noEmit (strict)",
+      "runs": "every push",
+      "canaries": ["type error"]
+    },
+    {
+      "concern": "lint",
+      "tool": "biome + eslint",
+      "runs": "every push"
+    },
+    {
+      "concern": "format",
+      "tool": "prettier --check",
+      "runs": "every push"
+    },
+    {
+      "concern": "unit-tests",
+      "tool": "vitest",
+      "runs": "every push"
+    },
+    {
+      "concern": "e2e",
+      "tool": "Playwright main flows",
+      "runs": "every push"
+    },
+    {
+      "concern": "db-schema",
+      "tool": "migrations rebuild = schema file",
+      "runs": "every push"
+    },
+    {
+      "concern": "pr-rules",
+      "tool": "PR title + size checks",
+      "runs": "every PR"
+    }
+  ]
+}

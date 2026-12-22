@@ -1,0 +1,63 @@
+{
+  "login": {
+    "path": "/login",
+    "fields": {
+      "Email": "bob@example.com",
+      "Password": "password123"
+    },
+    "submit": "Sign in"
+  },
+  "pages": [
+    {
+      "path": "/",
+      "name": "home"
+    },
+    {
+      "path": "/login",
+      "name": "login"
+    },
+    {
+      "path": "/pricing",
+      "name": "pricing"
+    },
+    {
+      "path": "/privacy",
+      "name": "privacy"
+    },
+    {
+      "path": "/signup",
+      "name": "signup"
+    },
+    {
+      "path": "/terms",
+      "name": "terms"
+    },
+    {
+      "path": "/unsubscribe",
+      "name": "unsubscribe"
+    },
+    {
+      "path": "/account",
+      "name": "account",
+      "signedIn": true
+    },
+    {
+      "path": "/campaigns",
+      "name": "campaigns",
+      "signedIn": true
+    },
+    {
+      "path": "/create",
+      "name": "create",
+      "signedIn": true
+    },
+    {
+      "path": "/create/editor",
+      "name": "create \u203a editor",
+      "signedIn": true
+    }
+  ],
+  "axeKnown": {
+    "/": ["color-contrast"]
+  }
+}

@@ -12,6 +12,7 @@ interface ProgressIndicatorProps {
 
 export function ProgressIndicator({ currentStep, steps }: ProgressIndicatorProps) {
   return (
+    // On a phone only the current step keeps its label and the connectors shrink, so the three steps fit a phone (checked at 412 px).
     <div className="flex items-center justify-center gap-2 mb-8">
       {steps.map((step, index) => (
         <div
@@ -34,7 +35,9 @@ export function ProgressIndicator({ currentStep, steps }: ProgressIndicatorProps
             <span
               className={cn(
                 'text-sm transition-colors',
-                currentStep === step.number ? 'font-medium' : 'text-muted-foreground',
+                currentStep === step.number
+                  ? 'font-medium'
+                  : 'hidden sm:inline text-muted-foreground',
               )}
             >
               {step.label}
@@ -43,7 +46,7 @@ export function ProgressIndicator({ currentStep, steps }: ProgressIndicatorProps
           {index < steps.length - 1 && (
             <div
               className={cn(
-                'w-12 h-px transition-colors',
+                'w-6 sm:w-12 h-px transition-colors',
                 currentStep > step.number ? 'bg-primary' : 'bg-border',
               )}
             />
