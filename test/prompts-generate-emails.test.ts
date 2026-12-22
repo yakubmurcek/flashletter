@@ -457,6 +457,32 @@ describe('language rule', () => {
   })
 })
 
+describe('lookups ignore inherited object keys', () => {
+  it.each([
+    ['onboarding', 'Warm welcome, set expectations'],
+    ['promotional', 'Introduce offer, create awareness'],
+    ['educational', 'What the reader will learn in this series'],
+    ['re-engagement', 'A friendly check-in'],
+    ['nurture', 'Welcome & Introduction'],
+  ])('getCampaignStructure(%s) returns its own plan', (type, opening) => {
+    expect(getCampaignStructure(type, 5)).toContain(`Day 1: ${opening}`)
+  })
+
+  it.each(['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty'])(
+    'getCampaignStructure(%s) falls back to the nurture plan',
+    (type) => {
+      expect(getCampaignStructure(type, 5)).toBe(getCampaignStructure('nurture', 5))
+    },
+  )
+
+  it.each(['constructor', 'toString', '__proto__'])(
+    'getToneGuidelines(%s) falls back to friendly',
+    (tone) => {
+      expect(getToneGuidelines(tone)).toBe(getToneGuidelines('friendly'))
+    },
+  )
+})
+
 describe('prompt lookups ignore built-in object keys', () => {
   it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty'])(
     'treats %s like an unknown type and tone',

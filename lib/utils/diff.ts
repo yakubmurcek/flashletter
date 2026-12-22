@@ -1,4 +1,4 @@
-export type DiffLineType = 'added' | 'removed' | 'modified' | 'unchanged'
+type DiffLineType = 'added' | 'removed' | 'modified' | 'unchanged'
 
 export interface DiffLine {
   type: DiffLineType
@@ -140,6 +140,14 @@ export interface CollapsedLines {
   type: 'collapsed'
   count: number
   lines: DiffLine[]
+}
+
+/**
+ * A stable React key for a diff line: its old and new line numbers. Every line
+ * has at least one, and no two lines of one diff share the pair.
+ */
+export function diffLineKey(line: DiffLine): string {
+  return `${line.oldLineNumber ?? ''}:${line.newLineNumber ?? ''}`
 }
 
 /**
