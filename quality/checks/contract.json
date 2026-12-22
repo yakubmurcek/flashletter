@@ -3,7 +3,7 @@
     {
       "concern": "check-contract",
       "tool": "pnpm run check",
-      "runs": "before every push (hook) and before done"
+      "runs": "by hand before a push; CI runs the same steps"
     }
   ]
 }
