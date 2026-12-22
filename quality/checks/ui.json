@@ -3,13 +3,13 @@
     {
       "concern": "layout",
       "tool": "Playwright layout invariants",
-      "runs": "every push",
+      "runs": "every PR and push to main",
       "canaries": ["overflowing layout"]
     },
     {
       "concern": "a11y",
       "tool": "@axe-core/playwright (serious + critical)",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     }
   ]
 }

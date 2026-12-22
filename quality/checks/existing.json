@@ -3,33 +3,33 @@
     {
       "concern": "types",
       "tool": "tsc --noEmit (strict)",
-      "runs": "every push",
+      "runs": "every PR and push to main",
       "canaries": ["type error"]
     },
     {
       "concern": "lint",
       "tool": "biome + eslint",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     },
     {
       "concern": "format",
       "tool": "prettier --check",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     },
     {
       "concern": "unit-tests",
       "tool": "vitest",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     },
     {
       "concern": "e2e",
       "tool": "Playwright main flows",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     },
     {
       "concern": "db-schema",
       "tool": "migrations rebuild = schema file",
-      "runs": "every push"
+      "runs": "every PR and push to main"
     },
     {
       "concern": "pr-rules",

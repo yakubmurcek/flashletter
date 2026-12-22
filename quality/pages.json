@@ -52,12 +52,29 @@
       "signedIn": true
     },
     {
-      "path": "/create/editor",
-      "name": "create \u203a editor",
+      "path": "/create/configure?campaign=bbbbbbbb-0000-0000-0000-000000000001",
+      "name": "create › settings",
+      "signedIn": true
+    },
+    {
+      "path": "/create/editor?campaign=bbbbbbbb-0000-0000-0000-000000000001",
+      "name": "create › editor",
+      "signedIn": true
+    },
+    {
+      "path": "/create/history?campaign=bbbbbbbb-0000-0000-0000-000000000001&emailId=1",
+      "name": "create › history",
       "signedIn": true
     }
   ],
   "axeKnown": {
-    "/": ["color-contrast"]
+    "/": {
+      "color-contrast": 1
+    }
+  },
+  "notChecked": {
+    "/admin/waitlist": "only for waitlist admins; the seeded users are none",
+    "/campaigns/[id]": "only redirects to the editor",
+    "/coming-soon": "only redirects home"
   }
 }
