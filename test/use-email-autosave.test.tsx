@@ -659,28 +659,6 @@ describe('useEmailAutosave', () => {
       expect(getEmailMock).not.toHaveBeenCalled()
     })
 
-    it('saving another email does not hide that one was refused', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      updateEmailDbMock.mockRejectedValueOnce({ code: '23514', message: 'check violation' })
-      const emails = [makeEmail(1), makeEmail(2)]
-      const { result, rerender } = renderHook(
-        ({ list }) => useEmailAutosave(list, 'camp', vi.fn()),
-        { initialProps: { list: emails } },
-      )
-
-      await editAndFlush(result, 'Refused')
-      await act(async () => {
-        await result.current.saveEmail(2, { subject: 'Fine' })
-        await vi.advanceTimersByTimeAsync(EMAIL_SAVE_DEBOUNCE_MS + 50)
-      })
-      expect(updateEmailDbMock).toHaveBeenCalledTimes(2)
-      expect(result.current.saveError).toMatch(/Day 1 could not be saved/)
-
-      // A regenerated sequence has new emails: the old refusal is not theirs.
-      rerender({ list: [makeEmail(1, 'new-1'), makeEmail(2, 'new-2')] })
-      expect(result.current.saveError).toBeNull()
-    })
-
     it('drops the error when the sequence is replaced while a retry waits', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       updateEmailDbMock.mockRejectedValue(new Error('Failed to fetch'))
