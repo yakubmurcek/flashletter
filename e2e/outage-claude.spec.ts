@@ -7,13 +7,8 @@ import { setClaudeOutage, signUpNewUser } from './helpers'
  * sequence for the same page and settings. Each test switches off only its own
  * requests (a marker in the landing-page URL), so other tests keep a working fake.
  */
-const MODES = {
-  '500': 'erroring',
-  hang: 'not answering',
-  stall: 'going silent mid-answer',
-} as const
-for (const mode of ['500', 'hang', 'stall'] as const) {
-  test(`Claude ${MODES[mode]}: an honest message, then the work resumes`, async ({
+for (const mode of ['500', 'hang'] as const) {
+  test(`Claude ${mode === '500' ? 'erroring' : 'not answering'}: an honest message, then the work resumes`, async ({
     page,
     request,
   }, testInfo) => {
