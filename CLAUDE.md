@@ -10,7 +10,7 @@ polish, or exhaustive coverage. Bias decisions accordingly.
 
 ## Git workflow
 
-- **One branch, `main`, always production** (trunk-based since 2026-11-25; `dev` is retired).
+- **One branch, `main`, always production**.
   Work happens on short branches (`feat/...`, `fix/...`) merged into `main` by PR.
 - **Enforced by the ruleset on `main`** (Settings → Rules), not by habit: no direct pushes or force
   pushes, squash-only, and every required check green: `format · lint · typecheck` (tests with coverage,
@@ -20,6 +20,9 @@ polish, or exhaustive coverage. Bias decisions accordingly.
 - **Pre-commit:** Husky + lint-staged: Biome lint and Prettier on staged files.
 - **Lint:** Biome + a type-aware ESLint for un-awaited promises (README "Lint code"). Never add a file
   to a `biome.json` override list; only remove fixed ones.
+- **Check** (the steps of the `format · lint · typecheck` job):
+  `pnpm exec prettier --check "**/*.{ts,tsx,js,jsx,json,css,md}"`, `pnpm lint`, `pnpm knip`,
+  `pnpm tsc --noEmit`, `pnpm dupes`, `pnpm test:coverage`. After a migration also `pnpm db:check`.
 - **Database changes:** README "Start the local database".
 - **End-to-end tests** (`e2e/`, `pnpm test:e2e`): every main user flow on desktop and phone against
   the local database, Claude replaced by `e2e/fake-claude.mjs`, Stripe in test mode. A new user-facing
@@ -28,16 +31,3 @@ polish, or exhaustive coverage. Bias decisions accordingly.
   row-level security checks ownership; public forms and paid actions are rate limited
   (`lib/utils/rate-limit.ts`); a Stripe outage keeps each user's last confirmed plan, never free Pro;
   `scripts/check-client-bundle.sh` fails CI when a server secret reaches the browser bundle.
-
-## Project state outside the repo
-
-Ongoing TODOs, deferred decisions (pricing/paywall placement, anon→account
-hand-off, time-to-aha streaming, etc.), and session-to-session context live in
-local Claude memory at:
-
-```
-~/.claude/projects/-Users-yakub-Projects-flashletter/memory/
-```
-
-That directory is local-only — collaborators won't see it. Anything that should
-be repo-discoverable belongs in a committed doc, not memory.
